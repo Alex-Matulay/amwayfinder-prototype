@@ -62,7 +62,8 @@ localStorage.setItem("amwayfinder.voteApi", "https://amwayfinder-votes.<your-acc
 |---|---|---|
 | Weather and wind | Open-Meteo, blending national models such as the Met Office, ECMWF and DWD ICON. Hourly wind speed, gusts and direction at 10 m | Sample forecast, labelled on screen |
 | Routes | OSRM bike profile run by FOSSGIS, routing.openstreetmap.de | Sketched routes, labelled as not real roads |
-| Road surface, cafés, bike parking | OpenStreetMap via the Overpass API, with two mirrors | Sample data, labelled on screen |
+| Road surface | OpenStreetMap surface tags, read along each route by BRouter (brouter.de); the Overpass API as a backup | Sample data, labelled on screen |
+| Cafés, bike parking | OpenStreetMap via the Overpass API and its mirrors; Nominatim if Overpass hasn't answered in 5 seconds (no bike parking then) | Sample stops, labelled on screen |
 | Café ratings and reviews | Google Maps (Places API New) | A Google Maps link only |
 | Place search | Nominatim (OpenStreetMap) | Tap the map instead |
 | Group votes | The vote server in `api/`, on Cloudflare Workers | Example votes, and replies pasted in the chat |

@@ -373,7 +373,8 @@ fieldset { margin: 0; }
             <div class="cc-card"><details><summary>Where this plan's data comes from</summary><ul class="providers">
               <li><b>Weather and wind:</b> Open-Meteo, which blends national weather models such as the Met Office, ECMWF and DWD. Wind speed, gusts and direction at 10 m, hour by hour.</li>
               <li><b>Routes:</b> OSRM bike routing, run by FOSSGIS on OpenStreetMap roads.</li>
-              <li><b>Road surface and cafés:</b> OpenStreetMap, through the Overpass API.</li>
+              <li><b>Road surface:</b> OpenStreetMap tags, read along your route by BRouter, a cycling router (the Overpass API as a backup).</li>
+              <li><b>Cafés and bike parking:</b> OpenStreetMap, through the Overpass API, or Nominatim when Overpass is slow.</li>
               <li><b>Café ratings and reviews:</b> Google Maps.</li>
               <li><b>Place search:</b> Nominatim, OpenStreetMap.</li>
               <li><b>Map:</b> OpenStreetMap, drawn with Leaflet.</li>
@@ -411,7 +412,7 @@ fieldset { margin: 0; }
         </ul>
       </div>
       <div class="scope">
-        <div><h3>Where the data comes from</h3><p>Weather and wind: Open-Meteo (Met Office, ECMWF and DWD models). Routes: OSRM by FOSSGIS. Surface, cafés and bike parking: OpenStreetMap via Overpass. Reviews: Google Maps. Place search: Nominatim.</p></div>
+        <div><h3>Where the data comes from</h3><p>Weather and wind: Open-Meteo (Met Office, ECMWF and DWD models). Routes: OSRM by FOSSGIS. Surface: OpenStreetMap via BRouter. Cafés and bike parking: OpenStreetMap via Overpass or Nominatim. Reviews: Google Maps. Place search: Nominatim.</p></div>
         <div><h3>Works for real</h3><p>The GPX opens in Garmin Connect. The vote link opens a real voting screen for each friend, and with the vote server running, votes sync between phones and the tally is live.</p></div>
         <div><h3>Left out</h3><p>Sign-in, payment, saved plans and turn-by-turn. Without the vote server, the tally shows example votes. If a live service doesn't answer, the screen says so.</p></div>
       </div>
@@ -448,18 +449,24 @@ fieldset { margin: 0; }
       return await r.json();
     } finally { clearTimeout(timer); }
   }
-  // OpenStreetMap's query service. Try the main server, then mirrors, since any one of them can be busy.
-  const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter"];
-  async function overpass(q, ms = 14000) {
-    let last;
-    for (const url of OVERPASS) {
-      try {
-        const j = await getJSON(url, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "data=" + encodeURIComponent(q) }, ms);
-        if (Array.isArray(j.elements)) return j;
-        last = new Error("Bad answer");
-      } catch (e) { last = e; }
-    }
-    throw last;
+  // OpenStreetMap's query service. Public servers are often busy or broken, so ask the main one first and bring in
+  // a mirror every 2.5 seconds until one gives a real answer. A broken mirror often answers 200 with an error page.
+  const OVERPASS = [
+    "https://overpass-api.de/api/interpreter",
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
+  ];
+  function overpass(q, ms = 20000) {
+    let done = false;
+    const ask = (url, k) => new Promise(r => setTimeout(r, k * 2500)).then(async () => {
+      if (done) throw new Error("Not needed");
+      const j = await getJSON(url, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "data=" + encodeURIComponent(q) }, ms);
+      if (!Array.isArray(j.elements) || /error/i.test(j.remark || "")) throw new Error("Bad answer");
+      done = true;
+      return j;
+    });
+    return Promise.any(OVERPASS.map(ask)).catch(() => { throw new Error("No map data server answered"); });
   }
 
   /* ---------- Geometry ---------- */
@@ -696,8 +703,51 @@ fieldset { margin: 0; }
     if (/^(track|bridleway|path)$/.test(t.highway)) return "rough";
     return "paved";
   }
-  // Road surface from OpenStreetMap: find the ways along each route and read their surface tags.
+  // Turn surface samples every `step` metres into stretches for the surface bar.
+  function setStretches(r, kinds, step) {
+    // A single rough sample between paved ones is usually a junction with a track: ignore it.
+    kinds.forEach((k, i) => { if (k === "rough" && kinds[i - 1] !== "rough" && kinds[i + 1] !== "rough") kinds[i] = "paved"; });
+    const stretches = [];
+    kinds.forEach((k, i) => {
+      const a = i * step, b = Math.min((i + 1) * step, r.line.total), last = stretches[stretches.length - 1];
+      if (last && last.kind === k) last.b = b; else stretches.push({ a, b, kind: k });
+    });
+    r.surface = { stretches, roughKm: stretches.filter(s => s.kind === "rough").reduce((n, s) => n + s.b - s.a, 0) / 1000, live: true };
+  }
+  // Road surface, first choice: BRouter, a cycling router on OpenStreetMap data, follows the route through points
+  // every few km and reports the surface tags of every road it uses. One quick request per route.
+  async function surfaceBRouter(r) {
+    const n = Math.max(2, Math.min(30, Math.round(r.line.total / 3000)));
+    const pts = Array.from({ length: n + 1 }, (_, i) => pointAt(r.line, r.line.total * i / n));
+    const url = "https://brouter.de/brouter?profile=trekking&alternativeidx=0&format=geojson&lonlats=" +
+      pts.map(p => p[1].toFixed(5) + "," + p[0].toFixed(5)).join("|");
+    const j = await getJSON(url, {}, 15000);
+    const rows = j.features?.[0]?.properties?.messages;
+    if (!Array.isArray(rows) || rows.length < 3) throw new Error("No surface");
+    const iD = rows[0].indexOf("Distance"), iT = rows[0].indexOf("WayTags");
+    let d = 0;
+    const segs = rows.slice(1).map(m => {
+      const tags = Object.fromEntries(String(m[iT] || "").split(" ").filter(Boolean).map(t => t.split("=")));
+      const seg = { a: d, b: d + Number(m[iD] || 0), kind: kindOf(tags) };
+      d = seg.b;
+      return seg;
+    });
+    if (!(d > 0)) throw new Error("No surface");
+    const scale = d / r.line.total, step = 100, kinds = [];
+    let k = 0;
+    for (let x = 0; x < r.line.total; x += step) {
+      const at = Math.min(x + step / 2, r.line.total) * scale;
+      while (k < segs.length - 1 && segs[k].b < at) k++;
+      kinds.push(segs[k].kind);
+    }
+    setStretches(r, kinds, step);
+  }
   async function surfaceFor(list) {
+    try { await Promise.all(list.map(surfaceBRouter)); }
+    catch { await surfaceOverpass(list); }
+  }
+  // Road surface, backup: ask OpenStreetMap's query service for the ways along each route and read their tags.
+  async function surfaceOverpass(list) {
     const thin = line => {
       const out = [line.coords[0]];
       for (const p of line.coords) if (dist(out[out.length - 1], p) > 40) out.push(p);
@@ -729,14 +779,7 @@ fieldset { margin: 0; }
         }
         kinds.push(kind);
       }
-      // A single rough sample between paved ones is usually a junction with a track: ignore it.
-      kinds.forEach((k, i) => { if (k === "rough" && kinds[i - 1] !== "rough" && kinds[i + 1] !== "rough") kinds[i] = "paved"; });
-      const stretches = [];
-      kinds.forEach((k, i) => {
-        const a = i * step, b = Math.min((i + 1) * step, r.line.total), last = stretches[stretches.length - 1];
-        if (last && last.kind === k) last.b = b; else stretches.push({ a, b, kind: k });
-      });
-      r.surface = { stretches, roughKm: stretches.filter(s => s.kind === "rough").reduce((n, s) => n + s.b - s.a, 0) / 1000, live: true };
+      setStretches(r, kinds, step);
     }
   }
   const routeKey = () => JSON.stringify([st.start?.ll, st.finish?.ll, st.kind]);
@@ -1023,6 +1066,19 @@ fieldset { margin: 0; }
       return { name, ll: pointAt(r.line, along), along, off: 0, kind: "café", parking, outdoor, sample: true };
     });
   }
+  // Café backup: Nominatim, OpenStreetMap's search, finds named cafés in a box around halfway. It has no bike
+  // parking, so it's used only when the Overpass query service is slow. Shaped like Overpass elements.
+  async function nominatimCafes(c, radius) {
+    const dLat = radius / 111320, dLon = dLat / Math.cos(rad(c[0]));
+    const box = [c[1] - dLon, c[0] + dLat, c[1] + dLon, c[0] - dLat].map(v => v.toFixed(5)).join(",");
+    const j = await getJSON(`https://nominatim.openstreetmap.org/search?format=jsonv2&q=cafe&viewbox=${box}&bounded=1&limit=40&extratags=1&addressdetails=1`, {}, 10000);
+    if (!Array.isArray(j)) throw new Error("No cafés");
+    return { elements: j.filter(x => x.name && x.category === "amenity" && x.type === "cafe").map(x => ({
+      lat: Number(x.lat), lon: Number(x.lon),
+      tags: { ...(x.extratags || {}), name: x.name, amenity: "cafe",
+        "addr:street": x.address?.road, "addr:housenumber": x.address?.house_number, "addr:postcode": x.address?.postcode }
+    })) };
+  }
   async function loadCafes() {
     const scr = screenBy("coffee"), r = route(), key = r.id;
     if (st.cafesKey === key) { renderCafes(); return; }
@@ -1035,7 +1091,16 @@ fieldset { margin: 0; }
     const around = `(around:${radius},${c[0].toFixed(5)},${c[1].toFixed(5)})`;
     let list;
     try {
-      const j = await overpass(`[out:json][timeout:20];(nwr${around}[amenity=cafe][name];nwr${around}[shop=bakery][name];nwr${around}[amenity=bicycle_parking];);out center tags 200;`);
+      // Overpass first, since it also knows where bike racks are. If it hasn't answered in 5 seconds, ask Nominatim too
+      // and take whichever gives cafés first.
+      const viaOverpass = overpass(`[out:json][timeout:20];(nwr${around}[amenity=cafe][name];nwr${around}[shop=bakery][name];nwr${around}[amenity=bicycle_parking];);out center tags 200;`, 15000);
+      let answered = false;
+      viaOverpass.then(() => { answered = true; }, () => {});
+      const viaNominatim = new Promise(ok => setTimeout(ok, 5000)).then(() => {
+        if (answered) throw new Error("Not needed");
+        return nominatimCafes(c, radius);
+      });
+      const j = await Promise.any([viaOverpass, viaNominatim]);
       const at = e => [e.lat ?? e.center?.lat, e.lon ?? e.center?.lon];
       const racks = j.elements.filter(e => e.tags?.amenity === "bicycle_parking").map(at).filter(p => p[0] != null);
       const seen = new Set();
