@@ -364,6 +364,7 @@ fieldset { margin: 0; }
                 <label class="choice"><input type="checkbox" name="vq" value="cafe" checked><span>Coffee stop</span></label>
                 <label class="choice"><input type="checkbox" checked disabled><span>Who's in? (always asked)</span></label>
               </fieldset>
+              <div class="text-field"><label class="opt-meta" for="vote-name">Your name, so friends know who's asking</label><input id="vote-name" type="text" autocomplete="given-name" maxlength="40"></div>
               <button type="button" class="primary" data-vote-send>Send the vote to your group</button>
               <p class="status" data-vote-status aria-live="polite"></p>
               <div class="tally" data-tally hidden></div>
@@ -384,6 +385,7 @@ fieldset { margin: 0; }
           <section class="cc-screen" data-screen="voter" hidden>
             <div><p class="l-eyebrow">You're invited</p><h2 tabindex="-1" data-voter-title>Vote on the ride</h2><p class="cc-lead" data-voter-lead></p></div>
             <form class="voter-form" data-voter-form></form>
+            <div class="tally" data-voter-tally hidden></div>
           </section>
 
         </div>
@@ -410,8 +412,8 @@ fieldset { margin: 0; }
       </div>
       <div class="scope">
         <div><h3>Where the data comes from</h3><p>Weather and wind: Open-Meteo (Met Office, ECMWF and DWD models). Routes: OSRM by FOSSGIS. Surface, cafés and bike parking: OpenStreetMap via Overpass. Reviews: Google Maps. Place search: Nominatim.</p></div>
-        <div><h3>Works for real</h3><p>The GPX opens in Garmin Connect. The vote link opens a real voting screen for each friend.</p></div>
-        <div><h3>Left out</h3><p>Sign-in, payment, saved plans, turn-by-turn, and votes syncing between phones: the tally shows example votes. If a live service doesn't answer, the screen says so.</p></div>
+        <div><h3>Works for real</h3><p>The GPX opens in Garmin Connect. The vote link opens a real voting screen for each friend, and with the vote server running, votes sync between phones and the tally is live.</p></div>
+        <div><h3>Left out</h3><p>Sign-in, payment, saved plans and turn-by-turn. Without the vote server, the tally shows example votes. If a live service doesn't answer, the screen says so.</p></div>
       </div>
     </section>
   </main>
@@ -1213,10 +1215,43 @@ fieldset { margin: 0; }
   }
 
   /* ---------- Group vote ---------- */
-  // The poll travels inside the invite link, so the voter screen works for real.
-  // Votes can't sync between phones without a server, so the organiser's tally uses labelled example votes.
+  // The poll travels inside the invite link, so a friend always gets the voting screen.
+  // When the vote server (api/ in this repo) answers, votes sync between phones and the tally is live.
+  // When it doesn't, the organiser's tally falls back to labelled example votes and a voter's choice is copied to paste in the chat.
+  // Set the server's address here, or for testing:
+  // localStorage.setItem("amwayfinder.voteApi", "https://amwayfinder-votes.<you>.workers.dev/api")
+  // Left empty, the page tries /api on its own address, which is where `node api/dev.mjs` serves it.
+  const VOTE_API = "";
   const b64 = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   const unb64 = s => decodeURIComponent(escape(atob(s.replace(/-/g, "+").replace(/_/g, "/"))));
+  const stored = (k, v) => { try { if (v === undefined) return localStorage.getItem(k) || ""; localStorage.setItem(k, v); } catch { /* private mode */ } return ""; };
+  const voteBase = () => (stored("amwayfinder.voteApi") || VOTE_API || (location.protocol.startsWith("http") ? location.origin + "/api" : "")).replace(/\/+$/, "");
+  let voterKey = "";
+  function voterId() {
+    voterKey ||= stored("amwayfinder.voter");
+    if (!voterKey) {
+      voterKey = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => (b % 36).toString(36)).join("");
+      stored("amwayfinder.voter", voterKey);
+    }
+    return voterKey;
+  }
+  async function api(path, body) {
+    const base = voteBase();
+    if (!base) throw new Error("No vote server");
+    const r = await fetch(base + path, {
+      method: body ? "POST" : "GET",
+      headers: { "content-type": "application/json", "x-voter": voterId() },
+      body: body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout?.(6000),
+    });
+    const j = await r.json().catch(() => ({}));
+    // fromServer: the vote server itself refused (a plain 404 from a static host isn't the vote server)
+    if (!r.ok) throw Object.assign(new Error(j.error || "The vote server didn't answer."), { status: r.status, fromServer: typeof j.error === "string" });
+    return j;
+  }
+  let apiCheck = null;
+  const voteServerUp = () => (apiCheck ||= api("/health").then(j => !!j.ok, () => { apiCheck = null; return false; }));
+
   const routeOptText = r => `${r.name}: ${km(r.line.total)}, ${surfaceText(r.surface).toLowerCase()}`;
   const slotOptText = s => `${day(s.t)}, ${clock(s.t)}: ${weatherText(s)}`;
   function buildPoll() {
@@ -1235,30 +1270,61 @@ fieldset { margin: 0; }
       q.push({ id: "cafe", label: "Coffee stop", opts: refs.cafe.map(i => i < 0 ? "No stop" : st.cafes[i].name) });
     }
     q.push({ id: "going", label: "Can you make it?", opts: ["I'm in", "Maybe", "Can't make it"] });
-    return { poll: { v: 1, title: planName(), km: Math.round(st.plan.line.total / 1000), q }, refs };
+    const by = $("#vote-name", root).value.trim().slice(0, 40);
+    return { poll: { v: 1, title: planName(), km: Math.round(st.plan.line.total / 1000), ...(by && { by }), q }, refs };
   }
-  // Example votes from three friends, so the organiser can see how a tally and "use the winners" would work.
+
+  // Example votes from three friends, used only when the vote server isn't running.
   const EXAMPLE = { time: [1, 1, 2], route: [0, 1, 0], cafe: [0, 0, 1], going: [0, 0, 1] };
-  function tallyFor(poll) {
+  const exampleVotes = poll => ["Sam", "Priya", "Jo"].map((name, k) =>
+    ({ name, answers: Object.fromEntries(poll.q.map(q => [q.id, Math.min((EXAMPLE[q.id] || [0, 0, 0])[k], q.opts.length - 1)])) }));
+  const firstPicks = poll => Object.fromEntries(poll.q.map(q => [q.id, 0]));
+  function countVotes(poll, votes) {
     return poll.q.map(q => {
       const counts = q.opts.map(() => 0);
-      counts[0]++;                                       // your own vote: your picks are listed first
-      (EXAMPLE[q.id] || [0, 0, 0]).forEach(v => { counts[Math.min(v, q.opts.length - 1)]++; });
-      const win = counts.indexOf(Math.max(...counts));
-      return { ...q, counts, win };
+      votes.forEach(v => { const a = v.answers?.[q.id]; if (counts[a] != null) counts[a]++; });
+      return { ...q, counts, win: counts.indexOf(Math.max(...counts)) };   // a tie goes to the organiser's pick, listed first
     });
   }
+  const andList = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
+  function tallyHtml(poll, votes, note) {
+    const total = votes.length || 1;
+    return `<p class="tally-note">${esc(note)}</p>` + countVotes(poll, votes).map(q => `<div><h4>${esc(q.label)}</h4>${q.opts.map((o, i) =>
+      `<div class="tally-row${i === q.win && votes.length ? " win" : ""}"><span>${esc(o)}${i === q.win && votes.length ? ' <b class="chip">Most votes</b>' : ""}</span><span>${q.counts[i]} of ${votes.length}</span>` +
+      `<span class="bar" aria-hidden="true"><i style="width:${q.counts[i] / total * 100}%"></i></span></div>`).join("")}</div>`).join("");
+  }
+  const whoVoted = votes => andList(votes.map(v => v.you ? "you" : v.name));
   function renderTally() {
     const box = $("[data-tally]", root), v = st.vote;
     if (!v) { box.hidden = true; box.innerHTML = ""; return; }
-    const total = 4;
-    box.innerHTML = `<p class="tally-note">Example votes from Sam, Priya and Jo, plus yours. In the app, your group's real votes show here as they come in.</p>` +
-      v.tally.map(q => `<div><h4>${esc(q.label)}</h4>${q.opts.map((o, i) =>
-        `<div class="tally-row${i === q.win ? " win" : ""}"><span>${esc(o)}${i === q.win ? ' <b class="chip">Most votes</b>' : ""}</span><span>${q.counts[i]} of ${total}</span>` +
-        `<span class="bar" aria-hidden="true"><i style="width:${q.counts[i] / total * 100}%"></i></span></div>`).join("")}</div>`).join("") +
+    const n = v.votes.length;
+    const note = v.live
+      ? `${n} ${n === 1 ? "vote" : "votes"} so far, from ${whoVoted(v.votes)}. This updates by itself as your group votes.`
+      : "The vote server isn't running, so these are example votes from Sam, Priya and Jo, plus yours.";
+    box.innerHTML = tallyHtml(v.poll, v.votes, note) +
       `<button type="button" class="primary" data-vote-apply>Use the winning choices</button>`;
     box.hidden = false;
   }
+  // Check for new votes every few seconds while the poll is open, and redraw only when something changed.
+  let watchTimer = 0;
+  function watchVotes(id, onVotes) {
+    clearInterval(watchTimer);
+    let last = "";
+    const tick = () => {
+      if (document.hidden) return;
+      api(`/polls/${id}`).then(j => {
+        const now = JSON.stringify(j.votes);
+        if (now !== last) { last = now; onVotes(j.votes); }
+      }, () => { /* keep the last tally; try again next tick */ });
+    };
+    tick();
+    watchTimer = setInterval(tick, 5000);
+    watchTick = tick;
+  }
+  let watchTick = null;
+  const stopWatching = () => { clearInterval(watchTimer); watchTick = null; };
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) watchTick?.(); });   // back from the group chat: refresh at once
+
   async function sendText(title, text, out, sentMsg, copiedMsg, files) {
     if (navigator.share) {
       try {
@@ -1277,19 +1343,33 @@ fieldset { margin: 0; }
     }
   }
   async function sendVote() {
-    const { poll, refs } = buildPoll();
-    const link = location.origin + location.pathname + "#vote=" + b64(JSON.stringify(poll));
-    st.vote = { poll, refs, tally: tallyFor(poll) };
+    const { poll, refs } = buildPoll(), out = $("[data-vote-status]", root), mine = firstPicks(poll);
+    if (poll.by) stored("amwayfinder.name", poll.by);
+    stopWatching();
+    let id = null;
+    out.textContent = "Setting up the vote…";
+    if (await voteServerUp()) {
+      try { id = (await api("/polls", { poll, voter: voterId(), name: poll.by || "Organiser", answers: mine })).id; } catch { id = null; }
+    }
+    const link = location.origin + location.pathname + "#vote=" + b64(JSON.stringify(poll)) + (id ? "&p=" + id : "");
+    st.vote = id
+      ? { poll, refs, id, live: true, votes: [{ name: poll.by || "Organiser", answers: mine, you: true }] }
+      : { poll, refs, live: false, votes: [{ name: "you", answers: mine, you: true }, ...exampleVotes(poll)] };
     renderTally();
-    await sendText(poll.title, `Help plan our ride: ${poll.title}, about ${poll.km} km. Vote on the day, route and coffee stop:\n${link}`,
-      $("[data-vote-status]", root), "Vote sent. Votes appear below as your group answers.", "Vote link copied. Paste it into your group chat.");
+    if (id) watchVotes(id, votes => { if (st.vote?.id === id) { st.vote.votes = votes; renderTally(); } });
+    const who = poll.by ? `${poll.by} is` : "I'm";
+    await sendText(poll.title, `${who} planning a ride: ${poll.title}, about ${poll.km} km. Vote on the day, route and coffee stop:\n${link}`, out,
+      id ? "Vote sent. Votes appear below as your group answers." : "Vote sent. The vote server isn't running, so the tally below uses example votes.",
+      id ? "Vote link copied. Paste it into your group chat. Votes appear below as they come in." : "Vote link copied. Paste it into your group chat.");
   }
   function applyWinners() {
-    const v = st.vote, win = id => { const q = v.tally.find(x => x.id === id); return q ? v.refs[id][q.win] : undefined; };
+    const v = st.vote, tally = countVotes(v.poll, v.votes);
+    const win = id => { const q = tally.find(x => x.id === id); return q ? v.refs[id][q.win] : undefined; };
     const r = win("route");
     if (r != null && r !== st.routeIdx) {
       st.routeIdx = r;
       st.vote = null;
+      stopWatching();
       UI.reached = 3;
       setArea(3);
       $(".error", screenBy("time")).textContent = `${st.routes[r].name} won the vote. Check the time and coffee stop for it.`;
@@ -1300,28 +1380,71 @@ fieldset { margin: 0; }
     if (c != null) st.cafeIdx = c;
     loadPlan().then(() => { $("[data-vote-status]", root).textContent = "Plan updated to the group's choices."; });
   }
-  function voterMode(poll) {
+
+  async function voterMode(poll, id) {
     const scr = $('[data-screen="voter"]', root);
     screens.forEach(s => { s.hidden = true; });
     nav.hidden = true;
     scr.hidden = false;
     $("[data-voter-title]", scr).textContent = `Vote on ${poll.title}`;
-    $("[data-voter-lead]", scr).textContent = `A friend is planning a ride of about ${poll.km} km. Pick what works for you.`;
-    const form = $("[data-voter-form]", scr);
+    $("[data-voter-lead]", scr).textContent = `${poll.by || "A friend"} is planning a ride of about ${poll.km} km. Pick what works for you.`;
+    const form = $("[data-voter-form]", scr), results = $("[data-voter-tally]", scr);
     form.innerHTML = poll.q.map((q, qi) => `<fieldset><legend class="field-title">${esc(q.label)}</legend>${q.opts.map((o, i) =>
       `<label class="choice"><input type="radio" name="v${qi}" value="${i}"${i === 0 ? " checked" : ""}><span>${esc(o)}</span></label>`).join("")}</fieldset>`).join("") +
-      `<div class="cc-card text-field"><label class="field-title" for="voter-name">Your name</label><input id="voter-name" type="text" autocomplete="given-name"></div>` +
-      `<button class="primary">Send my vote</button><p class="status" data-voter-status aria-live="polite"></p>` +
-      `<p class="source">Prototype: in the app your vote goes straight to the group. Here it makes a reply to paste in your chat.</p>` +
+      `<div class="cc-card text-field"><label class="field-title" for="voter-name">Your name</label><input id="voter-name" type="text" autocomplete="given-name" maxlength="40"></div>` +
+      `<button class="primary" data-voter-send>Send my vote</button><p class="status" data-voter-status aria-live="polite"></p>` +
+      `<p class="source" data-voter-note></p>` +
       `<button type="button" class="text-button" data-own>Plan your own ride</button>`;
-    form.addEventListener("submit", ev => {
+    const status = $("[data-voter-status]", form), sendBtn = $("[data-voter-send]", form), note = $("[data-voter-note]", form);
+    $("#voter-name", form).value = stored("amwayfinder.name");
+    form.querySelector("[data-own]").addEventListener("click", () => { location.hash = ""; location.reload(); });
+
+    let live = false;
+    const showResults = votes => {
+      results.innerHTML = tallyHtml(poll, votes, `How the group is voting: ${votes.length} so far, from ${whoVoted(votes)}.`);
+      results.hidden = false;
+      const me = votes.find(v => v.you);
+      if (me) sendBtn.textContent = "Change my vote";
+    };
+    const goOffline = msg => {
+      live = false;
+      note.textContent = msg || "The vote server isn't running, so your vote is copied as a message to paste in the group chat.";
+    };
+    if (id) {
+      try {
+        const j = await api(`/polls/${id}`);
+        live = true;
+        note.textContent = "Your vote goes straight to the group. You can change it from this link until the ride.";
+        const me = j.votes.find(v => v.you);
+        if (me) poll.q.forEach((q, qi) => { const box = $(`input[name="v${qi}"][value="${me.answers[q.id]}"]`, form); if (box) box.checked = true; });
+        showResults(j.votes);
+        watchVotes(id, showResults);
+      } catch (e) {
+        goOffline(e.fromServer && e.status === 404 ? "This vote has ended on the server, so your vote is copied as a message to paste in the group chat." : "");
+      }
+    } else goOffline();
+
+    form.addEventListener("submit", async ev => {
       ev.preventDefault();
       ev.stopPropagation();
-      const who = $("#voter-name", form).value.trim() || "A friend";
-      const lines = poll.q.map((q, qi) => `${q.label}${q.label.endsWith("?") ? " " : ": "}${q.opts[Number($(`input[name="v${qi}"]:checked`, form).value)]}`);
-      sendText(poll.title, `${who} voted on ${poll.title}:\n${lines.join("\n")}`, $("[data-voter-status]", form), "Vote sent. Thanks!", "Your vote is copied. Paste it into the group chat.");
+      const name = $("#voter-name", form).value.trim();
+      if (name) stored("amwayfinder.name", name);
+      const answers = Object.fromEntries(poll.q.map((q, qi) => [q.id, Number($(`input[name="v${qi}"]:checked`, form).value)]));
+      if (live) {
+        status.textContent = "Sending your vote…";
+        try {
+          const j = await api(`/polls/${id}/votes`, { voter: voterId(), name: name || "A friend", answers });
+          status.textContent = "Vote sent. Thanks! The results below update as others vote.";
+          showResults(j.votes);
+          return;
+        } catch (e) {
+          if (e.fromServer && (e.status === 403 || e.status === 404)) { status.textContent = e.message; return; }
+          goOffline("The vote server didn't answer, so your vote is copied as a message to paste in the group chat.");
+        }
+      }
+      const lines = poll.q.map(q => `${q.label}${q.label.endsWith("?") ? " " : ": "}${q.opts[answers[q.id]]}`);
+      sendText(poll.title, `${name || "A friend"} voted on ${poll.title}:\n${lines.join("\n")}`, status, "Vote sent. Thanks!", "Your vote is copied. Paste it into the group chat.");
     });
-    form.querySelector("[data-own]").addEventListener("click", () => { location.hash = ""; location.reload(); });
   }
 
   /* ---------- Maps ---------- */
@@ -1504,6 +1627,7 @@ fieldset { margin: 0; }
       $('input[name="part"][value="morning"]', root).checked = true;
       $("[data-vote]", root).hidden = true;
       $("[data-vote-status]", root).textContent = "";
+      stopWatching();
       renderTally();
       UI.reached = 0;
       setArea(0);
@@ -1539,8 +1663,10 @@ fieldset { margin: 0; }
   window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(drawVisible, 150); });
 
   setArea(0, false);
+  $("#vote-name", root).value = stored("amwayfinder.name");
   if (location.hash.startsWith("#vote=")) {
-    try { voterMode(JSON.parse(unb64(location.hash.slice(6)))); root.scrollIntoView({ block: "start" }); }
+    const [data, id] = location.hash.slice(6).split("&p=");
+    try { voterMode(JSON.parse(unb64(data)), /^[A-Za-z0-9]{10}$/.test(id || "") ? id : null); root.scrollIntoView({ block: "start" }); }
     catch { /* a broken link just opens the planner */ }
   }
 })();

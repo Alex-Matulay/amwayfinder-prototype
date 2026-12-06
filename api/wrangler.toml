@@ -1,0 +1,16 @@
+name = "amwayfinder-votes"
+main = "worker.mjs"
+compatibility_date = "2025-06-01"
+
+[[durable_objects.bindings]]
+name = "POLLS"
+class_name = "Poll"
+
+# SQLite-backed Durable Objects are on Cloudflare's free plan.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Poll"]
+
+[vars]
+# Set this to the prototype's address, e.g. "https://alex-matulay.github.io", to stop other sites using the API.
+ALLOW_ORIGIN = "*"
