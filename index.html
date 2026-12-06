@@ -141,6 +141,29 @@ fieldset { margin: 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 20px; background: var(--soft); color: var(--ink); white-space: nowrap; }
 .wx { width: 26px; height: 26px; flex: none; margin-top: 1px; }
+.wind { display: flex; gap: 6px; align-items: flex-start; color: var(--ink); }
+.wind-arrow { width: 16px; height: 16px; flex: none; margin-top: 2px; }
+.days label { flex: 1 1 22%; min-width: 64px; }
+.cafe + .cafe, .cafe + .choice { border-top: 1px solid var(--hairline); }
+.cafe-extra { display: grid; gap: 6px; padding: 0 0 12px 28px; font-size: 14px; }
+.rating { color: var(--ink); font-weight: 600; }
+.rating span { color: var(--brand); letter-spacing: 1px; }
+.reviews summary { cursor: pointer; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; min-height: 32px; display: flex; align-items: center; }
+.reviews ul { list-style: none; display: grid; gap: 8px; margin-top: 4px; color: var(--muted); }
+.reviews b { color: var(--brand); font-weight: 400; }
+.maps-link { color: var(--ink); font-weight: 600; text-underline-offset: 3px; min-height: 32px; display: inline-flex; align-items: center; }
+.vote { display: grid; gap: 10px; }
+.vote-what { border: 0; padding: 0; }
+.tally { display: grid; gap: 14px; border-top: 1px solid var(--hairline); padding-top: 12px; }
+.tally h4 { margin: 0; font: 600 16px/1.3 var(--display); color: var(--ink); }
+.tally-row { display: grid; grid: auto-flow / minmax(0,1fr) auto; gap: 2px 10px; font-size: 14px; margin-top: 6px; }
+.tally-row .bar { grid-column: 1 / -1; height: 6px; }
+.tally-row.win { font-weight: 600; }
+.tally-note { font-size: 13px; color: var(--muted); }
+.voter-form { display: grid; gap: 14px; }
+.voter-form fieldset { border: 1px solid var(--hairline); border-radius: var(--r-card); background: var(--card); padding: 14px; }
+.providers { list-style: none; display: grid; gap: 6px; margin-top: 6px; font-size: 14px; color: var(--muted); }
+.providers b { color: var(--ink); }
 
 .status { font-size: 14px; color: var(--muted); display: flex; gap: 8px; align-items: center; }
 .status:empty { display: none; }
@@ -215,9 +238,10 @@ fieldset { margin: 0; }
         <p class="l-lead">Route, road surface, weather, wind and a coffee stop in one plan, ready for your Garmin and your group.</p>
         <ul class="l-points">
           <li>Routes on real roads, with gravel and off-road stretches flagged</li>
-          <li>The best time to go, from the live forecast and the wind along your route</li>
-          <li>Real cafés near halfway, planned into the route</li>
-          <li>A GPX file for your Garmin and a plan to send your group</li>
+          <li>Say roughly when you want to go, and get the best starts around then, with the wind along your route</li>
+          <li>Cyclist-friendly cafés near halfway, with Google Maps reviews</li>
+          <li>Your group votes on the day, route and coffee stop</li>
+          <li>A GPX file for your Garmin</li>
         </ul>
         <div class="proto-actions">
           <button type="button" class="primary" data-try aria-controls="cc">Start full screen</button>
@@ -288,9 +312,19 @@ fieldset { margin: 0; }
 
           <section class="cc-screen" data-screen="time" data-tab="When" data-icon="sun" hidden>
             <button type="button" class="cc-back" data-back>‹ Back</button>
-            <div><h2 tabindex="-1">Best time to go</h2><p class="cc-lead">The best start each day this week, from rain, temperature and the wind along your route.</p></div>
+            <div><h2 tabindex="-1">When would you like to go?</h2><p class="cc-lead">Tell us roughly when. We'll check the rain and the wind along your route around that time first.</p></div>
+            <fieldset class="cc-card"><legend class="field-title">Day</legend><div class="seg days" data-days></div></fieldset>
+            <fieldset class="cc-card"><legend class="field-title">Time of day</legend>
+              <div class="seg">
+                <label><input type="radio" name="part" value="early"><span>Early<small>7 to 9am</small></span></label>
+                <label><input type="radio" name="part" value="morning" checked><span>Morning<small>9am to 12</small></span></label>
+                <label><input type="radio" name="part" value="afternoon"><span>Afternoon<small>12 to 3pm</small></span></label>
+                <label><input type="radio" name="part" value="any"><span>Any time<small>in daylight</small></span></label>
+              </div>
+            </fieldset>
             <p class="status" aria-live="polite"></p>
-            <fieldset class="cc-card" data-list="slot" hidden><legend class="field-title">Day and time</legend></fieldset>
+            <fieldset class="cc-card" data-list="slot" hidden><legend class="field-title">Around your time</legend></fieldset>
+            <fieldset class="cc-card" data-list="other" hidden><legend class="field-title">Better weather on other days</legend></fieldset>
             <p class="source"></p>
             <p class="error" role="alert"></p>
             <button type="button" class="primary" data-next>Find a coffee stop</button>
@@ -298,7 +332,7 @@ fieldset { margin: 0; }
 
           <section class="cc-screen" data-screen="coffee" data-tab="Coffee" data-icon="cup" hidden>
             <button type="button" class="cc-back" data-back>‹ Back</button>
-            <div><h2 tabindex="-1">Coffee stop near halfway</h2><p class="cc-lead">Cafés and bakeries close to the middle of your ride. Pick one to aim for.</p></div>
+            <div><h2 tabindex="-1">Coffee stop near halfway</h2><p class="cc-lead">Cafés near the middle of your ride, cyclist-friendly ones first: bike parking, outside seats, right on the route.</p></div>
             <figure class="map" data-map="coffee"></figure>
             <p class="legend"><span><i class="sq"></i>Café</span><span><i class="sq on"></i>Your pick</span></p>
             <p class="status" aria-live="polite"></p>
@@ -316,13 +350,40 @@ fieldset { margin: 0; }
             <div class="cc-card timer" data-timer hidden></div>
             <div class="plan-actions">
               <button type="button" class="primary" data-gpx>Download GPX for your Garmin</button>
-              <button type="button" class="ghost" data-share>Send to your group</button>
+              <button type="button" class="ghost" data-vote-open aria-expanded="false" aria-controls="vote-panel">Let your group vote on it</button>
+              <button type="button" class="ghost" data-share>Send the plan as it is</button>
               <p class="status" data-share-status aria-live="polite"></p>
-              <textarea class="share-text" data-share-text readonly hidden aria-label="Plan to paste into your group chat"></textarea>
+              <textarea class="share-text" data-share-text readonly hidden aria-label="Text to paste into your group chat"></textarea>
+            </div>
+            <div class="cc-card vote" id="vote-panel" data-vote hidden>
+              <h3 class="field-title">Group vote</h3>
+              <p class="opt-meta">Your friends get a link and vote in the app. Your picks are listed first.</p>
+              <fieldset class="vote-what"><legend class="opt-meta">What should they vote on?</legend>
+                <label class="choice"><input type="checkbox" name="vq" value="time" checked><span>Day and time</span></label>
+                <label class="choice"><input type="checkbox" name="vq" value="route" checked><span>Route</span></label>
+                <label class="choice"><input type="checkbox" name="vq" value="cafe" checked><span>Coffee stop</span></label>
+                <label class="choice"><input type="checkbox" checked disabled><span>Who's in? (always asked)</span></label>
+              </fieldset>
+              <button type="button" class="primary" data-vote-send>Send the vote to your group</button>
+              <p class="status" data-vote-status aria-live="polite"></p>
+              <div class="tally" data-tally hidden></div>
             </div>
             <div class="cc-card"><details><summary>Put it on your Garmin</summary><ol><li>Download the GPX file.</li><li>In Garmin Connect, open Courses and choose Import.</li><li>Sync your device. The coffee stop shows as a point on the course.</li></ol></details></div>
+            <div class="cc-card"><details><summary>Where this plan's data comes from</summary><ul class="providers">
+              <li><b>Weather and wind:</b> Open-Meteo, which blends national weather models such as the Met Office, ECMWF and DWD. Wind speed, gusts and direction at 10 m, hour by hour.</li>
+              <li><b>Routes:</b> OSRM bike routing, run by FOSSGIS on OpenStreetMap roads.</li>
+              <li><b>Road surface and cafés:</b> OpenStreetMap, through the Overpass API.</li>
+              <li><b>Café ratings and reviews:</b> Google Maps.</li>
+              <li><b>Place search:</b> Nominatim, OpenStreetMap.</li>
+              <li><b>Map:</b> OpenStreetMap, drawn with Leaflet.</li>
+            </ul></details></div>
             <p class="source"></p>
             <button type="button" class="text-button" data-again>Plan another ride</button>
+          </section>
+
+          <section class="cc-screen" data-screen="voter" hidden>
+            <div><p class="l-eyebrow">You're invited</p><h2 tabindex="-1" data-voter-title>Vote on the ride</h2><p class="cc-lead" data-voter-lead></p></div>
+            <form class="voter-form" data-voter-form></form>
           </section>
 
         </div>
@@ -335,7 +396,7 @@ fieldset { margin: 0; }
       <ol class="tasks">
         <li><h3>Plan a ride to a coffee stop</h3><p>Can they get from start to a finished plan in under 5 minutes? The plan shows how long it took.</p></li>
         <li><h3>Choose a route without dirt stretches</h3><p>Are the surface bar and the flags clear enough to choose a route by?</p></li>
-        <li><h3>Get it to your Garmin and your group</h3><p>Do they find the GPX download and send the plan to friends without help?</p></li>
+        <li><h3>Let your group vote on it</h3><p>Do they send the vote, and would they trust the winning choices? Does a friend vote from the link without help?</p></li>
       </ol>
       <div class="heard">
         <h3>Built from what riders told us</h3>
@@ -348,9 +409,9 @@ fieldset { margin: 0; }
         </ul>
       </div>
       <div class="scope">
-        <div><h3>Live</h3><p>Place search, cycling routes on real roads, road surface and cafés from OpenStreetMap, and the forecast from Open-Meteo.</p></div>
-        <div><h3>Works for real</h3><p>The GPX download opens in Garmin Connect. Send to your group shares a plan text and the file.</p></div>
-        <div><h3>Left out</h3><p>Sign-in, payment, saved plans, group voting and turn-by-turn. If a live service doesn't answer, the screen says so and uses sample data.</p></div>
+        <div><h3>Where the data comes from</h3><p>Weather and wind: Open-Meteo (Met Office, ECMWF and DWD models). Routes: OSRM by FOSSGIS. Surface, cafés and bike parking: OpenStreetMap via Overpass. Reviews: Google Maps. Place search: Nominatim.</p></div>
+        <div><h3>Works for real</h3><p>The GPX opens in Garmin Connect. The vote link opens a real voting screen for each friend.</p></div>
+        <div><h3>Left out</h3><p>Sign-in, payment, saved plans, turn-by-turn, and votes syncing between phones: the tally shows example votes. If a live service doesn't answer, the screen says so.</p></div>
       </div>
     </section>
   </main>
@@ -456,7 +517,7 @@ fieldset { margin: 0; }
   /* ---------- State ---------- */
   const root = document.getElementById("cc");
   const centre = $(".cc-centre", root);
-  const screens = $$(".cc-screen", centre);
+  const screens = $$(".cc-screen[data-tab]", centre);
   const screenBy = name => screens.find(s => s.dataset.screen === name);
   const nav = $(".cc-tabs", root);
   const exitButton = $("[data-exit]", root);
@@ -464,8 +525,8 @@ fieldset { margin: 0; }
   const fresh = () => ({
     start: null, finish: null, kind: "loop", pace: 20, name: "", fitPick: false,
     routes: null, routesKey: "", routeIdx: null, routesLive: true, surfaceLive: true, crossSide: "right",
-    slots: null, slotsKey: "", slotIdx: null, slotsLive: true,
-    cafes: null, cafesKey: "", cafeIdx: null, cafesLive: true,
+    slots: null, slotsKey: "", slotIdx: null, slotsLive: true, cands: null, nearCount: 0, nearExact: true, wantDay: null, wantPart: "morning",
+    cafes: null, cafesKey: "", cafeIdx: null, cafesLive: true, googleLive: false, vote: null,
     plan: null, planKey: "",
     t0: null, tDone: null,
     gen: { route: 0, time: 0, coffee: 0, plan: 0 }
@@ -523,7 +584,7 @@ fieldset { margin: 0; }
       if (d > 120000) return `That's more than 120 km apart in a straight line. Try a nearer ${fin} for this prototype.`;
     },
     route: () => !st.routes ? "Routes are still loading." : st.routeIdx == null ? "Pick a route to carry on." : null,
-    time: () => !st.slots ? "The forecast is still loading." : st.slotIdx == null ? "Pick a day and time." : null,
+    time: () => !st.slots ? "The forecast is still loading." : st.slotIdx == null ? "Pick a start time from the suggestions." : null,
     coffee: () => !st.cafes ? "Still looking for cafés." : st.cafeIdx == null ? "Pick a coffee stop, or ride without one." : null
   };
   function next() {
@@ -760,14 +821,14 @@ fieldset { margin: 0; }
   /* ---------- Best time ---------- */
   async function forecast(ll) {
     return getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${ll[0].toFixed(3)}&longitude=${ll[1].toFixed(3)}` +
-      "&hourly=temperature_2m,precipitation_probability,precipitation,wind_speed_10m,wind_direction_10m,weather_code" +
+      "&hourly=temperature_2m,precipitation_probability,precipitation,wind_speed_10m,wind_gusts_10m,wind_direction_10m,weather_code" +
       "&daily=sunrise,sunset&timezone=auto&forecast_days=8", {}, 12000);
   }
   function sampleForecast() {
     const base = new Date(); base.setHours(0, 0, 0, 0);
     const iso = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T${p2(d.getHours())}:00`;
     const winter = [10, 11, 0, 1].includes(base.getMonth());
-    const H = { time: [], temperature_2m: [], precipitation_probability: [], precipitation: [], wind_speed_10m: [], wind_direction_10m: [], weather_code: [] };
+    const H = { time: [], temperature_2m: [], precipitation_probability: [], precipitation: [], wind_speed_10m: [], wind_gusts_10m: [], wind_direction_10m: [], weather_code: [] };
     const D = { time: [], sunrise: [], sunset: [] };
     for (let i = 0; i < 192; i++) {
       const d = new Date(base.getTime() + i * 3600e3), h = d.getHours(), n = Math.floor(i / 24);
@@ -777,6 +838,7 @@ fieldset { margin: 0; }
       H.precipitation_probability.push(wet ? 70 : 10);
       H.precipitation.push(wet ? .8 : 0);
       H.wind_speed_10m.push(n === 2 ? 26 : 9 + (h > 12 ? 7 : 0));
+      H.wind_gusts_10m.push(n === 2 ? 45 : 18 + (h > 12 ? 10 : 0));
       H.wind_direction_10m.push(230);
       H.weather_code.push(wet ? 61 : h % 3 ? 2 : 1);
       if (h === 0) { const dd = iso(d).slice(0, 10); D.time.push(dd); D.sunrise.push(dd + (winter ? "T07:50" : "T06:00")); D.sunset.push(dd + (winter ? "T16:00" : "T20:00")); }
@@ -784,7 +846,8 @@ fieldset { margin: 0; }
     return { hourly: H, daily: D };
   }
   const hrs = s => Number(s.slice(11, 13)) + Number(s.slice(14, 16)) / 60;
-  function buildSlots(fc, line, pace) {
+  // Every daylight start in the forecast, each scored on rain, cold and the wind along the route.
+  function buildCands(fc, line, pace) {
     const H = fc.hourly, rideH = line.total / 1000 / pace + .5, n = Math.max(1, Math.ceil(rideH));
     const sun = {};
     (fc.daily?.time || []).forEach((d, i) => { sun[d] = { rise: hrs(fc.daily.sunrise[i]), set: hrs(fc.daily.sunset[i]) }; });
@@ -793,11 +856,13 @@ fieldset { margin: 0; }
       const t = new Date(H.time[i]), date = H.time[i].slice(0, 10), hr = t.getHours(), sn = sun[date] || { rise: 7, set: 17 };
       if (hr < Math.max(6, Math.ceil(sn.rise)) || hr + rideH > sn.set + .25 || t.getTime() < now + 30 * 60e3) continue;
       const head = [], temps = [];
-      let rainP = 0, precip = 0, ws = 0, code = 0;
+      let rainP = 0, precip = 0, ws = 0, code = 0, gust = 0, vx = 0, vy = 0;
       for (let k = 0; k < n; k++) {
         const j = i + k, b = bearingAt(line, Math.min(1, (k + .5) / rideH) * line.total);
-        const w = H.wind_speed_10m[j] ?? 0;
-        head.push(w * Math.cos(rad((H.wind_direction_10m[j] ?? 0) - b)));
+        const w = H.wind_speed_10m[j] ?? 0, from = H.wind_direction_10m[j] ?? 0;
+        head.push(w * Math.cos(rad(from - b)));
+        vx += w * Math.sin(rad(from)); vy += w * Math.cos(rad(from));
+        gust = Math.max(gust, H.wind_gusts_10m?.[j] ?? 0);
         temps.push(H.temperature_2m[j] ?? 10);
         rainP = Math.max(rainP, H.precipitation_probability[j] ?? 0);
         precip += H.precipitation[j] ?? 0;
@@ -807,69 +872,153 @@ fieldset { margin: 0; }
       const half = Math.ceil(n / 2), tMin = Math.min(...temps), tMax = Math.max(...temps);
       const outW = avg(head.slice(0, half)), homeW = avg(head.slice(half).length ? head.slice(half) : head);
       const score = rainP * .5 + precip * 15 + Math.max(0, avg(head)) * 1.5 + ws * .3 + Math.max(0, 4 - tMin) * 3;
-      cands.push({ t, date, hr, rideH, rainP, precip, ws, code, tMin, tMax, outW, homeW, score });
+      const dir = (deg(Math.atan2(vx, vy)) + 360) % 360;
+      cands.push({ t, date, hr, rideH, rainP, precip, ws, gust, dir, code, tMin, tMax, outW, homeW, score });
     }
-    // The best start on each day, so a rider can compare days (the Saturday ride is the usual one).
-    const pick = new Map();
-    for (const c of cands) if (!pick.has(c.date) || c.score < pick.get(c.date).score) pick.set(c.date, c);
-    const list = [...pick.values()].sort((a, b) => a.t - b.t).slice(0, 7);
-    [...list].sort((a, b) => a.score - b.score).slice(0, 2).forEach(c => { c.best = true; });
-    return list;
+    return cands;
+  }
+  const PARTS = { early: [7, 9], morning: [9, 12], afternoon: [12, 15], any: [0, 24] };
+  // Suggestions around the time the rider asked for first, then other days only where the weather is clearly better.
+  function suggest() {
+    const cands = st.cands || [], [a, b] = PARTS[st.wantPart], mid = (a + Math.min(b, 17)) / 2;
+    const day0 = cands.filter(c => c.date === st.wantDay);
+    let near = day0.filter(c => c.hr >= a && c.hr < b);
+    st.nearExact = near.length > 0;
+    if (!near.length) near = [...day0].sort((x, y) => Math.abs(x.hr - mid) - Math.abs(y.hr - mid)).slice(0, 3);
+    near = [...near].sort((x, y) => x.score - y.score).slice(0, 4).sort((x, y) => x.t - y.t).map(c => ({ ...c }));
+    if (near.length) near.reduce((m, c) => (c.score < m.score ? c : m)).best = true;
+    const bar = near.length ? Math.min(...near.map(c => c.score)) - 8 : Infinity;
+    const perDay = new Map();
+    for (const c of cands) if (c.date !== st.wantDay && (!perDay.has(c.date) || c.score < perDay.get(c.date).score)) perDay.set(c.date, c);
+    const other = [...perDay.values()].filter(c => c.score < bar).sort((x, y) => x.score - y.score).slice(0, 3).sort((x, y) => x.t - y.t).map(c => ({ ...c }));
+    st.slots = [...near, ...other];
+    st.nearCount = near.length;
+    st.slotIdx = null;
   }
   function weatherText(s) {
     const a = Math.round(s.tMin), b = Math.round(s.tMax);
     const temp = a === b ? `${a}°C` : `${a} to ${b}°C`;
     const rain = s.rainP < 20 && s.precip < .3 ? "dry" : s.rainP < 50 ? `${s.rainP}% chance of showers` : "rain likely";
-    let wind;
-    if (s.ws < 12) wind = "light wind";
-    else {
-      const parts = [];
+    return `${temp}, ${rain}`;
+  }
+  const COMPASS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
+  function windText(s) {
+    const from = COMPASS[Math.round(s.dir / 45) % 8];
+    const gusts = s.gust >= s.ws + 8 ? `, gusts ${Math.round(s.gust)}` : "";
+    const parts = [];
+    if (s.ws >= 10) {
       if (s.outW > 4) parts.push("headwind out"); else if (s.outW < -4) parts.push("tailwind out");
       if (s.homeW > 4) parts.push("headwind home"); else if (s.homeW < -4) parts.push("tailwind home");
-      wind = `${Math.round(s.ws)} km/h wind, ` + (parts.length ? parts.join(", ") : "mostly a crosswind");
     }
-    return `${temp}, ${rain}, ${wind}`;
+    const feel = s.ws < 10 ? "light, barely felt" : parts.length ? parts.join(", ") : "mostly a crosswind";
+    return `Wind ${Math.round(s.ws)} km/h from the ${from}${gusts}: ${feel}`;
   }
+  const windArrow = s => `<svg class="wind-arrow" viewBox="0 0 16 16" aria-hidden="true" style="transform:rotate(${Math.round(s.dir + 180)}deg)"><path d="M8 14V3M4 7l4-4 4 4" fill="none" stroke="#1F4D3A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   function wxIcon(s) {
     if (s.rainP >= 50) return '<svg class="wx" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14a4 4 0 0 1 0-8 5 5 0 0 1 9.6 1A3.5 3.5 0 0 1 17 14z" fill="#FFFFFF" stroke="#55665D" stroke-width="1.6"/><path d="M9 17l-1 3M13 17l-1 3M17 17l-1 3" stroke="#1F4D3A" stroke-width="1.6" stroke-linecap="round"/></svg>';
     if (s.rainP >= 20 || s.code >= 3) return '<svg class="wx" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="9" r="4" fill="#E8833A"/><path d="M8 18a4 4 0 0 1 0-8 5 5 0 0 1 9.6 1A3.5 3.5 0 0 1 18 18z" fill="#FFFFFF" stroke="#55665D" stroke-width="1.6"/></svg>';
     return '<svg class="wx" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5" fill="#E8833A"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2" stroke="#E8833A" stroke-width="2" stroke-linecap="round"/></svg>';
   }
+  const isoDay = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+  function weekAhead() {
+    const out = [], d = new Date();
+    if (d.getHours() >= 14) d.setDate(d.getDate() + 1);
+    for (let i = 0; i < 7; i++) { out.push(new Date(d)); d.setDate(d.getDate() + 1); }
+    return out;
+  }
+  function renderDays() {
+    const days = weekAhead();
+    if (!st.wantDay || !days.some(d => isoDay(d) === st.wantDay)) {
+      const sat = days.find(d => d.getDay() === 6) || days[0];   // Default: the Saturday ride
+      st.wantDay = isoDay(sat);
+    }
+    $("[data-days]", root).innerHTML = days.map(d => {
+      const v = isoDay(d);
+      return `<label><input type="radio" name="day" value="${v}"${v === st.wantDay ? " checked" : ""}><span>${d.toLocaleDateString("en-GB", { weekday: "short" })}<small>${d.getDate()} ${d.toLocaleDateString("en-GB", { month: "short" })}</small></span></label>`;
+    }).join("");
+  }
   async function loadSlots() {
     const scr = screenBy("time"), r = route(), key = r.id + "|" + st.pace;
+    renderDays();
     if (st.slotsKey === key) { renderSlots(); return; }
     const gen = ++st.gen.time;
-    Object.assign(st, { slotsKey: key, slots: null, slotIdx: null });
+    Object.assign(st, { slotsKey: key, slots: null, cands: null, slotIdx: null });
     renderSlots();
-    status(scr, "Checking the forecast along your route…", true);
+    status(scr, "Checking the forecast and wind along your route…", true);
     let fc;
     try { fc = await forecast(pointAt(r.line, r.line.total / 2)); st.slotsLive = true; }
     catch { fc = sampleForecast(); st.slotsLive = false; }
     if (gen !== st.gen.time) return;
-    st.slots = buildSlots(fc, r.line, st.pace);
-    status(scr, st.slots.length ? "" : "No daylight window fits this ride in the next few days. Try a shorter route or a quicker pace.");
+    st.cands = buildCands(fc, r.line, st.pace);
+    suggest();
     renderSlots();
   }
+  function slotLabel(s, i) {
+    return `<label class="choice rich"><input type="radio" name="slot" value="${i}"${i === st.slotIdx ? " checked" : ""}>${wxIcon(s)}<span class="opt">` +
+      `<span class="opt-top"><strong>${day(s.t)}, ${clock(s.t)}</strong>${s.best ? '<b class="chip">Best around your time</b>' : ""}</span>` +
+      `<span class="opt-meta">${weatherText(s)}. Back about ${clock(addH(s.t, s.rideH))}.</span>` +
+      `<span class="opt-meta wind">${windArrow(s)}${windText(s)}</span></span></label>`;
+  }
   function renderSlots() {
-    const scr = screenBy("time"), fs = $("[data-list=slot]", scr), src = $(".source", scr);
-    $$(".choice", fs).forEach(l => l.remove());
-    if (!st.slots?.length) { fs.hidden = true; src.textContent = ""; return; }
-    fs.hidden = false;
-    fs.insertAdjacentHTML("beforeend", st.slots.map((s, i) =>
-      `<label class="choice rich"><input type="radio" name="slot" value="${i}"${i === st.slotIdx ? " checked" : ""}>${wxIcon(s)}<span class="opt">` +
-      `<span class="opt-top"><strong>${day(s.t)}, ${clock(s.t)}</strong>${s.best ? '<b class="chip">Best</b>' : ""}</span>` +
-      `<span class="opt-meta">${weatherText(s)}. Back about ${clock(addH(s.t, s.rideH))}.</span></span></label>`).join(""));
+    const scr = screenBy("time"), fs = $("[data-list=slot]", scr), fo = $("[data-list=other]", scr), src = $(".source", scr);
+    $$(".choice, .note", fs).forEach(l => l.remove());
+    $$(".choice", fo).forEach(l => l.remove());
+    fs.hidden = fo.hidden = true;
+    if (!st.slots) { src.textContent = ""; return; }
+    const near = st.slots.slice(0, st.nearCount), other = st.slots.slice(st.nearCount);
+    const [dName] = [new Date(st.wantDay + "T12:00")].map(d => d.toLocaleDateString("en-GB", { weekday: "long" }));
+    if (!near.length) status(scr, `No daylight start on ${dName} fits a ride this long. Try another day, a shorter route or a quicker pace.`);
+    else status(scr, st.nearExact ? "" : `Nothing fits that time on ${dName}, so these are the closest starts.`);
+    if (near.length) { fs.hidden = false; fs.insertAdjacentHTML("beforeend", near.map((s, i) => slotLabel(s, i)).join("")); }
+    if (other.length) { fo.hidden = false; fo.insertAdjacentHTML("beforeend", other.map((s, i) => slotLabel(s, i + st.nearCount)).join("")); }
     src.textContent = st.slotsLive
-      ? `Live forecast from Open-Meteo. Ride time includes a 30 minute coffee stop at ${st.pace} km/h.`
-      : "The live forecast didn't load, so this is a sample forecast.";
+      ? `Weather and wind: live from Open-Meteo (Met Office, ECMWF and DWD models). Wind is checked against the direction you ride each hour. Ride time includes a 30 minute coffee stop at ${st.pace} km/h.`
+      : "The live forecast from Open-Meteo didn't load, so this is a sample forecast.";
   }
 
   /* ---------- Coffee ---------- */
+  // Google ratings and reviews need a Google Maps Platform key with the Places API (New) turned on,
+  // restricted to the site's address. Put it here, or for local testing run in the console:
+  // localStorage.setItem("amwayfinder.googleKey", "<key>")
+  const GOOGLE_PLACES_KEY = "";
+  const googleKey = () => { try { return GOOGLE_PLACES_KEY || localStorage.getItem("amwayfinder.googleKey") || ""; } catch { return GOOGLE_PLACES_KEY; } };
+  async function googlePlace(c) {
+    const j = await getJSON("https://places.googleapis.com/v1/places:searchText", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Goog-Api-Key": googleKey(),
+        "X-Goog-FieldMask": "places.rating,places.userRatingCount,places.googleMapsUri,places.reviews" },
+      body: JSON.stringify({ textQuery: c.name, maxResultCount: 1,
+        locationBias: { circle: { center: { latitude: c.ll[0], longitude: c.ll[1] }, radius: 150 } } })
+    }, 8000);
+    const p = j.places?.[0];
+    if (!p) return null;
+    return {
+      rating: p.rating, count: p.userRatingCount, uri: p.googleMapsUri,
+      reviews: (p.reviews || []).slice(0, 3).map(v => ({ stars: v.rating, when: v.relativePublishTimeDescription,
+        text: (v.text?.text || v.originalText?.text || "").slice(0, 220) })).filter(v => v.text)
+    };
+  }
+  function mapsLink(c) {
+    if (c.g?.uri) return c.g.uri;
+    const q = c.addr ? `${c.name}, ${c.addr}` : `${c.name} near ${c.ll[0].toFixed(5)},${c.ll[1].toFixed(5)}`;
+    return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q);
+  }
+  const CYCLE_NAME = /cycl|bike|velo|vélo|bicycle|peloton|spoke|saddle|chain ?ring|pedal|domestique|wheel/i;
+  // Score how good a stop is for riders: a cycle café, somewhere to lock or lean bikes, outside seats, on the route.
+  function cyclistPerks(c) {
+    const perks = [];
+    if (c.cycleCafe) perks.push("Cycle café");
+    if (c.parking) perks.push("Bike parking");
+    if (c.outdoor) perks.push("Outside seating");
+    if (c.off < 150) perks.push("On the route");
+    return perks;
+  }
+  const cyclistScore = c => (c.cycleCafe ? 3 : 0) + (c.parking ? 2 : 0) + (c.outdoor ? 1 : 0) + (c.off < 150 ? 1.5 : 0);
   function sampleCafes(r) {
     const half = r.line.total / 2;
-    return [["Riverside café", 0], ["Hilltop bakery", 2000], ["Village tearoom", -3000]].map(([name, m]) => {
+    return [["Riverside café", 0, true, true], ["Hilltop bakery", 2000, false, true], ["Village tearoom", -3000, true, false]].map(([name, m, parking, outdoor]) => {
       const along = Math.max(0, Math.min(r.line.total, half + m));
-      return { name, ll: pointAt(r.line, along), along, off: 0, kind: "café", sample: true };
+      return { name, ll: pointAt(r.line, along), along, off: 0, kind: "café", parking, outdoor, sample: true };
     });
   }
   async function loadCafes() {
@@ -884,15 +1033,25 @@ fieldset { margin: 0; }
     const around = `(around:${radius},${c[0].toFixed(5)},${c[1].toFixed(5)})`;
     let list;
     try {
-      const j = await overpass(`[out:json][timeout:20];(nwr${around}[amenity=cafe][name];nwr${around}[shop=bakery][name];);out center tags 60;`);
+      const j = await overpass(`[out:json][timeout:20];(nwr${around}[amenity=cafe][name];nwr${around}[shop=bakery][name];nwr${around}[amenity=bicycle_parking];);out center tags 200;`);
+      const at = e => [e.lat ?? e.center?.lat, e.lon ?? e.center?.lon];
+      const racks = j.elements.filter(e => e.tags?.amenity === "bicycle_parking").map(at).filter(p => p[0] != null);
       const seen = new Set();
-      list = j.elements.map(e => ({
-        name: e.tags.name, ll: [e.lat ?? e.center?.lat, e.lon ?? e.center?.lon],
-        kind: e.tags.shop === "bakery" ? "bakery" : "café", outdoor: e.tags.outdoor_seating === "yes"
-      })).filter(x => x.ll[0] != null).map(x => {
-        const n = nearest(r.line, x.ll);
-        return { ...x, along: n.d, off: n.off, score: Math.abs(n.d - half) + n.off * 4 };
-      }).sort((a, b) => a.score - b.score).filter(x => !seen.has(x.name) && seen.add(x.name)).slice(0, 4);
+      list = j.elements.filter(e => e.tags?.name && e.tags.amenity !== "bicycle_parking").map(e => {
+        const t = e.tags, ll = at(e);
+        const addr = [t["addr:street"] && [t["addr:housenumber"], t["addr:street"]].filter(Boolean).join(" "), t["addr:postcode"] || t["addr:city"]].filter(Boolean).join(", ");
+        return {
+          name: t.name, ll, addr, kind: t.shop === "bakery" ? "bakery" : "café",
+          outdoor: t.outdoor_seating === "yes",
+          cycleCafe: CYCLE_NAME.test(t.name) || /cycl|bike/i.test(t.description || "") || t.cyclist === "yes" || t["cuisine"] === "cycle_cafe",
+          parking: !!t.bicycle_parking || ll[0] != null && racks.some(p => dist(p, ll) < 60)
+        };
+      }).filter(x => x.ll[0] != null).map(x => {
+        const n = nearest(r.line, x.ll), c = { ...x, along: n.d, off: n.off };
+        // In km: distance from halfway and detour count against it, cyclist perks count for it.
+        c.score = Math.abs(n.d - half) / 1000 + n.off / 250 - cyclistScore(c) * 1.2;
+        return c;
+      }).sort((a, b) => a.score - b.score).filter(x => !seen.has(x.name) && seen.add(x.name)).slice(0, 5);
       st.cafesLive = true;
     } catch { list = sampleCafes(r); st.cafesLive = false; }
     if (gen !== st.gen.coffee) return;
@@ -900,23 +1059,46 @@ fieldset { margin: 0; }
     status(scr, list.length ? "" : "No cafés found near halfway on this route. You can ride without a stop or pick another route.");
     renderCafes();
     drawVisible();
+    if (st.cafesLive && googleKey() && list.length) {
+      const results = await Promise.all(list.map(c => googlePlace(c).catch(() => null)));
+      if (gen !== st.gen.coffee) return;
+      list.forEach((c, i) => { c.g = results[i]; });
+      st.googleLive = results.some(Boolean);
+      renderCafes();
+    }
   }
   function cafeMeta(c) {
     const s = slot(), bits = [`${km(c.along)} in`, c.off < 75 ? "on the route" : `${Math.round(c.off / 10) * 10} m off the route`];
     if (s) bits.push(`arrive about ${clock(addH(s.t, c.along / 1000 / st.pace))}`);
-    if (c.outdoor) bits.push("outside seating");
     return bits.join(" · ");
+  }
+  const stars = n => "★".repeat(Math.round(n)) + "☆".repeat(5 - Math.round(n));
+  function cafeExtra(c) {
+    if (c.sample) return "";
+    let html = "";
+    if (c.g?.rating) {
+      html += `<p class="rating"><span aria-hidden="true">${stars(c.g.rating)}</span> ${c.g.rating.toFixed(1)} from ${c.g.count} Google reviews</p>`;
+      if (c.g.reviews.length) html += `<details class="reviews"><summary>Read recent reviews</summary><ul>${c.g.reviews.map(v =>
+        `<li><b aria-label="${v.stars} out of 5">${stars(v.stars)}</b> <span>${esc(v.when || "")}</span><br>"${esc(v.text)}${v.text.length >= 220 ? "…" : ""}"</li>`).join("")}</ul></details>`;
+    }
+    html += `<a class="maps-link" href="${esc(mapsLink(c))}" target="_blank" rel="noopener">${c.g?.rating ? "Open in Google Maps" : "See reviews and photos on Google Maps"}<span aria-hidden="true"> ↗</span></a>`;
+    return `<div class="cafe-extra">${html}</div>`;
   }
   function renderCafes() {
     const scr = screenBy("coffee"), fs = $("[data-list=cafe]", scr), src = $(".source", scr);
-    $$(".choice", fs).forEach(l => l.remove());
+    $$(".choice, .cafe", fs).forEach(l => l.remove());
     if (!st.cafes) { fs.hidden = true; src.textContent = ""; return; }
     fs.hidden = false;
-    fs.insertAdjacentHTML("beforeend", st.cafes.map((c, i) =>
-      `<label class="choice rich"><input type="radio" name="cafe" value="${i}"${i === st.cafeIdx ? " checked" : ""}><span class="opt">` +
-      `<span class="opt-top"><strong>${esc(c.name)}</strong><span>${c.kind}</span></span><span class="opt-meta">${cafeMeta(c)}</span></span></label>`).join("") +
+    fs.insertAdjacentHTML("beforeend", st.cafes.map((c, i) => {
+      const perks = cyclistPerks(c);
+      return `<div class="cafe"><label class="choice rich"><input type="radio" name="cafe" value="${i}"${i === st.cafeIdx ? " checked" : ""}><span class="opt">` +
+        `<span class="opt-top"><strong>${esc(c.name)}</strong><span>${c.kind}</span></span>` +
+        (perks.length ? `<span class="chips">${perks.map(p => `<b class="chip">${p}</b>`).join("")}</span>` : "") +
+        `<span class="opt-meta">${cafeMeta(c)}</span></span></label>${cafeExtra(c)}</div>`;
+    }).join("") +
       `<label class="choice"><input type="radio" name="cafe" value="-1"${st.cafeIdx === -1 ? " checked" : ""}><span>No stop this time</span></label>`);
-    src.textContent = st.cafesLive ? "Cafés and bakeries from OpenStreetMap. Check opening times before you go." : "Café search didn't answer, so these are sample stops.";
+    src.textContent = !st.cafesLive ? "Café search didn't answer, so these are sample stops."
+      : "Cafés, bike parking and seating from OpenStreetMap" + (st.googleLive ? "; ratings and reviews from Google Maps." : "; reviews on Google Maps.") + " Check opening times before you go.";
   }
 
   /* ---------- Plan ---------- */
@@ -962,6 +1144,7 @@ fieldset { margin: 0; }
       surface: surfaceText(p.surface),
       cross: p.cross == null ? null : crossText(p.cross),
       weather: weatherText(s),
+      wind: windText(s).replace(/^Wind /, ""),
       cafe: p.cafe ? `${p.cafe.name}, ${km(p.cafeAlong)} in, about ${clock(addH(s.t, p.cafeAlong / 1000 / st.pace))}` : "No stop"
     };
   }
@@ -974,7 +1157,7 @@ fieldset { margin: 0; }
     actions.hidden = false;
     const f = planFacts();
     const rows = [["Ride", f.name], ["When", `${f.when}, back about ${f.back}`], ["Distance", f.distance], ["Surface", f.surface],
-      ["Turns", f.cross], ["Weather", f.weather], ["Coffee stop", f.cafe]].filter(r => r[1]);
+      ["Turns", f.cross], ["Weather", f.weather], ["Wind", f.wind], ["Coffee stop", f.cafe]].filter(r => r[1]);
     dl.replaceChildren(...rows.map(([k, v]) => {
       const d = document.createElement("div"), dt = document.createElement("dt"), dd = document.createElement("dd");
       dt.textContent = k; dd.textContent = v; d.append(dt, dd); return d;
@@ -1007,7 +1190,7 @@ fieldset { margin: 0; }
   function shareText() {
     const f = planFacts();
     return [f.name, `${f.when} start, back about ${f.back}.`, `${f.distance}. ${f.surface}.`,
-      `Coffee: ${f.cafe}.`, `Weather: ${f.weather}.`, "", "Planned with AMWAYFINDER. Who's in?"].join("\n");
+      `Coffee: ${f.cafe}.`, `Weather: ${f.weather}. Wind ${f.wind}.`, "", "Planned with AMWAYFINDER. Who's in?"].join("\n");
   }
   async function share() {
     const text = shareText(), out = $("[data-share-status]", root);
@@ -1027,6 +1210,118 @@ fieldset { margin: 0; }
       box.value = text; box.hidden = false; box.focus(); box.select();
       out.textContent = "Copy this into your group chat.";
     }
+  }
+
+  /* ---------- Group vote ---------- */
+  // The poll travels inside the invite link, so the voter screen works for real.
+  // Votes can't sync between phones without a server, so the organiser's tally uses labelled example votes.
+  const b64 = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const unb64 = s => decodeURIComponent(escape(atob(s.replace(/-/g, "+").replace(/_/g, "/"))));
+  const routeOptText = r => `${r.name}: ${km(r.line.total)}, ${surfaceText(r.surface).toLowerCase()}`;
+  const slotOptText = s => `${day(s.t)}, ${clock(s.t)}: ${weatherText(s)}`;
+  function buildPoll() {
+    const want = $$('input[name="vq"]:checked', root).map(b => b.value), q = [], refs = {};
+    const firstThen = (cur, all) => [cur, ...all.filter(i => i !== cur)].slice(0, 3);
+    if (want.includes("time") && st.slots) {
+      refs.time = firstThen(st.slotIdx, st.slots.map((_, i) => i));
+      q.push({ id: "time", label: "Day and time", opts: refs.time.map(i => slotOptText(st.slots[i])) });
+    }
+    if (want.includes("route") && st.routes.length > 1) {
+      refs.route = firstThen(st.routeIdx, st.routes.map((_, i) => i));
+      q.push({ id: "route", label: "Route", opts: refs.route.map(i => routeOptText(st.routes[i])) });
+    }
+    if (want.includes("cafe") && st.cafes?.length) {
+      refs.cafe = firstThen(st.cafeIdx, st.cafes.map((_, i) => i).concat(-1)).filter(i => i != null);
+      q.push({ id: "cafe", label: "Coffee stop", opts: refs.cafe.map(i => i < 0 ? "No stop" : st.cafes[i].name) });
+    }
+    q.push({ id: "going", label: "Can you make it?", opts: ["I'm in", "Maybe", "Can't make it"] });
+    return { poll: { v: 1, title: planName(), km: Math.round(st.plan.line.total / 1000), q }, refs };
+  }
+  // Example votes from three friends, so the organiser can see how a tally and "use the winners" would work.
+  const EXAMPLE = { time: [1, 1, 2], route: [0, 1, 0], cafe: [0, 0, 1], going: [0, 0, 1] };
+  function tallyFor(poll) {
+    return poll.q.map(q => {
+      const counts = q.opts.map(() => 0);
+      counts[0]++;                                       // your own vote: your picks are listed first
+      (EXAMPLE[q.id] || [0, 0, 0]).forEach(v => { counts[Math.min(v, q.opts.length - 1)]++; });
+      const win = counts.indexOf(Math.max(...counts));
+      return { ...q, counts, win };
+    });
+  }
+  function renderTally() {
+    const box = $("[data-tally]", root), v = st.vote;
+    if (!v) { box.hidden = true; box.innerHTML = ""; return; }
+    const total = 4;
+    box.innerHTML = `<p class="tally-note">Example votes from Sam, Priya and Jo, plus yours. In the app, your group's real votes show here as they come in.</p>` +
+      v.tally.map(q => `<div><h4>${esc(q.label)}</h4>${q.opts.map((o, i) =>
+        `<div class="tally-row${i === q.win ? " win" : ""}"><span>${esc(o)}${i === q.win ? ' <b class="chip">Most votes</b>' : ""}</span><span>${q.counts[i]} of ${total}</span>` +
+        `<span class="bar" aria-hidden="true"><i style="width:${q.counts[i] / total * 100}%"></i></span></div>`).join("")}</div>`).join("") +
+      `<button type="button" class="primary" data-vote-apply>Use the winning choices</button>`;
+    box.hidden = false;
+  }
+  async function sendText(title, text, out, sentMsg, copiedMsg, files) {
+    if (navigator.share) {
+      try {
+        await navigator.share(files && navigator.canShare?.({ files }) ? { title, text, files } : { title, text });
+        out.textContent = sentMsg;
+        return;
+      } catch (e) { if (e.name === "AbortError") return; }
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      out.textContent = copiedMsg;
+    } catch {
+      const box = $("[data-share-text]", root);
+      box.value = text; box.hidden = false; box.focus(); box.select();
+      out.textContent = "Copy this into your group chat.";
+    }
+  }
+  async function sendVote() {
+    const { poll, refs } = buildPoll();
+    const link = location.origin + location.pathname + "#vote=" + b64(JSON.stringify(poll));
+    st.vote = { poll, refs, tally: tallyFor(poll) };
+    renderTally();
+    await sendText(poll.title, `Help plan our ride: ${poll.title}, about ${poll.km} km. Vote on the day, route and coffee stop:\n${link}`,
+      $("[data-vote-status]", root), "Vote sent. Votes appear below as your group answers.", "Vote link copied. Paste it into your group chat.");
+  }
+  function applyWinners() {
+    const v = st.vote, win = id => { const q = v.tally.find(x => x.id === id); return q ? v.refs[id][q.win] : undefined; };
+    const r = win("route");
+    if (r != null && r !== st.routeIdx) {
+      st.routeIdx = r;
+      st.vote = null;
+      UI.reached = 3;
+      setArea(3);
+      $(".error", screenBy("time")).textContent = `${st.routes[r].name} won the vote. Check the time and coffee stop for it.`;
+      return;
+    }
+    const t = win("time"), c = win("cafe");
+    if (t != null) st.slotIdx = t;
+    if (c != null) st.cafeIdx = c;
+    loadPlan().then(() => { $("[data-vote-status]", root).textContent = "Plan updated to the group's choices."; });
+  }
+  function voterMode(poll) {
+    const scr = $('[data-screen="voter"]', root);
+    screens.forEach(s => { s.hidden = true; });
+    nav.hidden = true;
+    scr.hidden = false;
+    $("[data-voter-title]", scr).textContent = `Vote on ${poll.title}`;
+    $("[data-voter-lead]", scr).textContent = `A friend is planning a ride of about ${poll.km} km. Pick what works for you.`;
+    const form = $("[data-voter-form]", scr);
+    form.innerHTML = poll.q.map((q, qi) => `<fieldset><legend class="field-title">${esc(q.label)}</legend>${q.opts.map((o, i) =>
+      `<label class="choice"><input type="radio" name="v${qi}" value="${i}"${i === 0 ? " checked" : ""}><span>${esc(o)}</span></label>`).join("")}</fieldset>`).join("") +
+      `<div class="cc-card text-field"><label class="field-title" for="voter-name">Your name</label><input id="voter-name" type="text" autocomplete="given-name"></div>` +
+      `<button class="primary">Send my vote</button><p class="status" data-voter-status aria-live="polite"></p>` +
+      `<p class="source">Prototype: in the app your vote goes straight to the group. Here it makes a reply to paste in your chat.</p>` +
+      `<button type="button" class="text-button" data-own>Plan your own ride</button>`;
+    form.addEventListener("submit", ev => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const who = $("#voter-name", form).value.trim() || "A friend";
+      const lines = poll.q.map((q, qi) => `${q.label}${q.label.endsWith("?") ? " " : ": "}${q.opts[Number($(`input[name="v${qi}"]:checked`, form).value)]}`);
+      sendText(poll.title, `${who} voted on ${poll.title}:\n${lines.join("\n")}`, $("[data-voter-status]", form), "Vote sent. Thanks!", "Your vote is copied. Paste it into the group chat.");
+    });
+    form.querySelector("[data-own]").addEventListener("click", () => { location.hash = ""; location.reload(); });
   }
 
   /* ---------- Maps ---------- */
@@ -1139,6 +1434,10 @@ fieldset { margin: 0; }
     else if (t.name === "pace") st.pace = v;
     else if (t.name === "route") st.routeIdx = v;
     else if (t.name === "slot") st.slotIdx = v;
+    else if (t.name === "day" || t.name === "part") {
+      if (t.name === "day") st.wantDay = t.value; else st.wantPart = t.value;
+      if (st.cands) { suggest(); renderSlots(); }
+    }
     else if (t.name === "cafe") st.cafeIdx = v;
     else return;
     $$(".error", screens[UI.area]).forEach(e => { e.textContent = ""; });
@@ -1148,7 +1447,9 @@ fieldset { margin: 0; }
   root.addEventListener("input", ev => { if (ev.target.matches("[data-name]")) st.name = ev.target.value; });
   root.addEventListener("submit", ev => {
     ev.preventDefault();
-    const form = ev.target, q = $("input", form).value.trim();
+    const form = ev.target;
+    if (!form.dataset.search) return;
+    const q = $("input", form).value.trim();
     if (q && q !== st[form.dataset.search]?.name) geocode(form.dataset.search, q);
   });
   root.addEventListener("click", ev => {
@@ -1187,11 +1488,23 @@ fieldset { margin: 0; }
     }
     else if ("gpx" in a) downloadGpx();
     else if ("share" in a) share();
+    else if ("voteOpen" in a) {
+      const panel = $("[data-vote]", root), open = panel.hidden;
+      panel.hidden = !open;
+      b.setAttribute("aria-expanded", String(open));
+      if (open) panel.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+    else if ("voteSend" in a) sendVote();
+    else if ("voteApply" in a) applyWinners();
     else if ("again" in a) {
       st = fresh();
       $$("input[type=search], [data-name]", root).forEach(i => { i.value = ""; });
       $('input[name="kind"][value="loop"]', root).checked = true;
       $('input[name="pace"][value="20"]', root).checked = true;
+      $('input[name="part"][value="morning"]', root).checked = true;
+      $("[data-vote]", root).hidden = true;
+      $("[data-vote-status]", root).textContent = "";
+      renderTally();
       UI.reached = 0;
       setArea(0);
     }
@@ -1226,6 +1539,10 @@ fieldset { margin: 0; }
   window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(drawVisible, 150); });
 
   setArea(0, false);
+  if (location.hash.startsWith("#vote=")) {
+    try { voterMode(JSON.parse(unb64(location.hash.slice(6)))); root.scrollIntoView({ block: "start" }); }
+    catch { /* a broken link just opens the planner */ }
+  }
 })();
 </script>
 </body>
