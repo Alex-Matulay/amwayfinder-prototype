@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Plan a longer ride in one go | AMWAYFINDER</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" crossorigin="anonymous">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&amp;family=Inter:wght@400;600&amp;display=swap" type="text/plain" id="page-fonts">
+<style>
+:root {
+  --paper: #FAF7F0; /* Page background */
+  --card: #FFFFFF; /* Card background */
+  --ink: #1F4D3A; /* Main text */
+  --muted: #55665D; /* Small text */
+  --heading: #1F4D3A; /* Headings, in ink or the brand colour from design.md */
+  --brand: #E8833A; /* Main button and strong blocks */
+  --on-brand: #14261E; /* Text on the brand colour */
+  --accent: #E8833A; /* Highlight fills with no text */
+  --display: "Bricolage Grotesque", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Arial, sans-serif; /* Heading font and fallbacks */
+  --body: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Arial, sans-serif; /* Body font and fallbacks */
+  --r-card: 16px; /* Card corners */
+  --r-ctl: 10px; /* Button corners */
+  /* Made from the colours above: leave as they are */
+  --surface: color-mix(in srgb, var(--brand) 6%, var(--paper));
+  --accent-soft: color-mix(in srgb, var(--accent) 24%, var(--card));
+  --hairline: #E4DED1;
+  --field: color-mix(in srgb, var(--ink) 45%, var(--paper));
+  --focus: #1F4D3A;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+img, svg { max-width: 100%; }
+html { background: var(--paper); }
+body {
+  background: var(--paper); color: var(--ink); margin: 0;
+  font-family: var(--body); font-size: 17px; line-height: 1.6;
+  -webkit-text-size-adjust: 100%; font-synthesis: none;
+}
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 4px; }
+h1, h2, h3 { color: var(--heading); font-family: var(--display); font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; margin: 0; text-wrap: balance; }
+p, blockquote { margin: 0; max-width: 64ch; }
+ul, ol { margin: 0; padding: 0; }
+figure { margin: 0; }
+button { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+button { cursor: pointer; }
+button:disabled { cursor: default; }
+.page { max-width: 1120px; margin: auto; padding: 0 16px 48px; display: grid; gap: 48px; overflow-wrap: anywhere; }
+.page > main { display: grid; gap: 64px; min-width: 0; }
+.l-top, .l-stamp, .l-brand { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.l-top { justify-content: space-between; gap: 10px 24px; padding-block: 22px 18px; border-bottom: 1px solid var(--hairline); }
+.mark { width: 32px; height: 32px; display: grid; place-items: center; flex: none; font: 8px/1 var(--body); text-align: center; }
+.mark > svg { width: 100%; height: 100%; display: block; }
+.l-wm, .l-week { font: 600 18px/1.2 var(--display); color: var(--heading); }
+.l-date { color: var(--muted); font-size: 15px; }
+.l-hero { display: grid; grid: auto-flow / minmax(0,.95fr) minmax(0,1.05fr); gap: 56px; align-items: center; padding-block: 4px; }
+.l-eyebrow, .cc-tag { font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.l-hero h1 { font-size: clamp(40px,5.4vw,62px); line-height: 1.02; letter-spacing: -.035em; margin-top: 14px; }
+.l-lead { font-size: 19px; line-height: 1.6; margin-top: 18px; max-width: 34ch; }
+.proto-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-top: 20px; }
+.primary { min-height: 46px; padding: 10px 18px; border: 0; border-radius: var(--r-ctl); font-weight: 600;
+  color: var(--on-brand); background: var(--brand); }
+.primary:hover { background: color-mix(in srgb,var(--ink) 18%,var(--brand)); }
+.proto-actions .primary { min-height: 44px; padding: 8px 26px; }
+.text-button { min-height: 44px; border: 0; background: none; padding: 0; font-size: 15px; text-decoration: underline; text-underline-offset: 3px; }
+.list-title { font-size: clamp(28px,3.2vw,38px); margin-bottom: 18px; }
+.tasks, .scope { list-style: none; display: grid; grid: auto-flow / repeat(3,minmax(0,1fr)); gap: 12px; }
+.scope { margin-top: 12px; grid: auto-flow / repeat(2,minmax(0,1fr)); }
+.tasks li, .scope > div { background: var(--card); border: 1px solid var(--hairline); border-radius: var(--r-card);
+  padding: 18px; display: grid; gap: 8px; align-content: start; }
+.tasks h3, .scope h3 { font-size: 18px; line-height: 1.3; }
+.tasks p, .scope p { color: var(--muted); font-size: 15.5px; }
+
+.cc { position: relative; justify-self: center; width: min(100%,430px); height: 665px; border: 6px solid var(--ink);
+  border-radius: 23px; background: var(--paper); display: flex; flex-direction: column; overflow: hidden;
+  font-size: 16px; line-height: 1.5; box-shadow: 0 24px 48px -28px var(--hairline); }
+.cc-strip { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 32px; padding: 5px 12px;
+  background: var(--surface); color: var(--muted); font-size: 13px; border-bottom: 1px solid var(--hairline); }
+.cc-strip i { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--accent); }
+.cc-x, .cc-back, .counter button { border: 1px solid var(--field); border-radius: var(--r-ctl); background: var(--card); min-height: 44px; padding-inline: 12px; }
+.cc-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px;
+  padding: 6px 14px; border-bottom: 1px solid var(--hairline); }
+.cc-brand { display: flex; align-items: center; gap: 8px; min-height: 44px; background: none; border: 0;
+  padding: 0; font: 600 17px/1.15 var(--display); text-align: left; color: var(--heading); }
+.cc-brand .mark { width: 24px; height: 24px; }
+.cc-tag { padding: 4px 10px; background: var(--surface); border-radius: 20px; font-size: 11px; text-align: center; }
+.cc-centre { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; }
+.cc-screen { display: grid; gap: 16px; padding: 18px 16px 28px; }
+.cc-screen h2 { font-size: 30px; line-height: 1.12; }
+.cc-screen h2:focus { outline: none; }
+.cc-hero { display: grid; grid: auto-flow / minmax(0,1fr) clamp(108px,10vw,128px); gap: 8px; align-items: center; }
+.cc-lead { margin-top: 7px; font-size: 18px; }
+.picture { aspect-ratio: 1; position: relative; overflow: hidden; }
+.picture > svg, .picture > img { width: 100%; height: 100%; display: block; object-fit: cover; }
+
+.cc-card { min-width: 0; border: 1px solid var(--hairline); border-radius: var(--r-card); background: var(--card); padding: 14px; }
+.cc-card h3, .field-title { color: var(--heading); font: 600 20px/1.25 var(--display); }
+.cc-things { list-style: none; margin-top: 10px; }
+.cc-things li, .choice + .choice, .summary > div + div { border-top: 1px solid var(--hairline); }
+.cc-thing { display: grid; grid: auto-flow / 1fr auto; align-items: center; gap: 12px; width: 100%; text-align: left;
+  border: 0; background: none; min-height: 56px; padding: 10px 2px; }
+.cc-thing small { display: block; color: var(--muted); font-size: 14px; }
+.arrow { width: 9px; height: 9px; border: solid var(--ink); border-width: 2px 2px 0 0; transform: rotate(45deg); margin-right: 4px; }
+.cc-back { justify-self: start; }
+fieldset { margin: 0; }
+.field-title { display: block; padding: 0 4px; }
+.choice { display: flex; gap: 10px; align-items: center; min-height: 46px; cursor: pointer; }
+.choice input { width: 18px; height: 18px; accent-color: var(--brand); }
+.text-field { display: grid; gap: 6px; }
+.text-field input, .text-field textarea { width: 100%; min-height: 44px; padding: 8px 10px; font: inherit;
+  color: var(--ink); background: var(--paper); border: 1px solid var(--field); border-radius: var(--r-ctl); }
+.text-field textarea { resize: vertical; }
+.screen-picture > :is(svg, img) { display: block; width: 100%; height: auto; }
+.counter { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.counter input { width: 4.5em; padding: 6px 3px; min-height: 44px; border: 1px solid var(--field); background: var(--paper);
+  color: var(--ink); font: inherit; text-align: center; border-radius: var(--r-ctl); }
+.counter button { width: 44px; font-size: 20px; }
+.summary { margin: 0; }
+.summary > div { padding: 10px 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+.summary dt { color: var(--muted); }
+.summary dd { min-width: 0; margin: 0; font-weight: 600; overflow-wrap: anywhere; white-space: pre-wrap; }
+.summary .total { font: 600 22px/1.3 var(--display); }
+.cc-tabs { display: flex; flex: none; background: var(--card); border-top: 1px solid var(--hairline);
+  padding: 4px 4px max(4px, env(safe-area-inset-bottom)); min-height: 64px; }
+.cc-tab { flex: 1; min-width: 0; display: grid; place-content: center; justify-items: center; gap: 2px; overflow-wrap: anywhere;
+  border: 0; background: none; padding: 2px; font-size: 12px; color: var(--muted); }
+.cc-tab i { width: 32px; height: 28px; display: grid; place-content: center; border-radius: 20px; font-style: normal; font-size: 16px; }
+.cc-tab[aria-current="page"] { color: var(--heading); font-weight: 600; }
+.cc-tab[aria-current="page"] i { background: var(--surface); }
+.cc-tab:disabled i { color: var(--field); }
+.cc-full-on { overflow: hidden; }
+.cc.is-full { position: fixed; z-index: 20; inset: 0 auto 0 50%; transform: translateX(-50%); width: min(100%,450px);
+  height: 100dvh; border: 0; border-radius: 0; box-shadow: 0 0 0 100vmax color-mix(in srgb,var(--ink) 85%,transparent); }
+.cc.is-full .cc-strip { padding-top: max(5px,env(safe-area-inset-top)); }
+@media (max-width: 860px) { .l-hero { grid: auto-flow / minmax(0,1fr); gap: 32px; } }
+@media (max-width: 700px) { .tasks, .scope { grid: auto-flow / minmax(0,1fr); } }
+@media (max-width: 560px) {
+  .page { gap: 34px; }
+  .page > main { gap: 48px; }
+  .cc:not(.is-full) { height: 655px; border: 1px solid var(--hairline); border-radius: 14px; }
+}
+.cc-card summary { cursor: pointer; font: 600 18px/1.3 var(--display); color: var(--heading); min-height: 44px; display: flex; align-items: center; }
+.cc-card details p { color: var(--muted); font-size: 15px; margin-top: 6px; }
+.map { border: 1px solid var(--hairline); border-radius: var(--r-card); overflow: hidden; background: #F9F0E5; }
+.map .live { height: 300px; background: #F9F0E5; }
+.map .live:focus { outline: none; }
+.leaflet-container { font-family: var(--body); }
+.map figcaption { font-size: 14px; color: var(--muted); padding: 8px 12px; background: var(--card); border-top: 1px solid var(--hairline); }
+.map .tap { cursor: pointer; }
+.map-note { font-size: 13px; color: var(--muted); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted); }
+.legend i { display: inline-block; width: 18px; height: 4px; border-radius: 2px; vertical-align: middle; margin-right: 6px; background: #1F4D3A; }
+.legend i.flag { background: #A8501A; }
+.best { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 20px; background: #F9E1D0; color: #1F4D3A; margin-right: 6px; }
+.wx { width: 22px; height: 22px; flex: none; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="l-top">
+    <span class="l-brand"><span class="mark" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-labelledby="mark-title"><title id="mark-title">AMWAYFINDER mark: a winding route from a green start dot to an orange finish dot</title><path d="M25 105 C25 75 95 85 90 55 C85 30 35 40 40 18" fill="none" stroke="#1F4D3A" stroke-width="9" stroke-linecap="round"/><circle cx="25" cy="105" r="9" fill="#1F4D3A"/><circle cx="40" cy="15" r="12" fill="#E8833A"/></svg></span><span class="l-wm"><span><span style="font-weight:800;color:#A8501A">AM</span><span style="font-weight:600">WAYFINDER</span></span></span></span>
+    <span class="l-stamp"><strong class="l-week">Week 9</strong><span class="l-date">Sunday 6 December 2026</span></span>
+  </header>
+  <main>
+    <section class="l-hero" id="prototype" aria-labelledby="h-page">
+      <div>
+        <p class="l-eyebrow">Week 9 · Build the prototype</p>
+        <h1 id="h-page">Plan a longer ride in one go</h1>
+        <p class="l-lead">Choose start and finish on a map, pick a route by surface, then the best time and a halfway coffee stop.</p>
+        <div class="proto-actions">
+          <button type="button" class="primary" data-try aria-controls="cc">Start</button>
+          <button type="button" class="text-button" data-goals>Three things to try</button>
+        </div>
+      </div>
+      <section class="cc" id="cc" aria-label="AMWAYFINDER prototype">
+        <div class="cc-strip"><i aria-hidden="true"></i><span>A prototype: nothing you tap is saved</span><button type="button" class="cc-x" data-exit hidden>Close</button></div>
+        <header class="cc-top">
+          <button type="button" class="cc-brand" data-home aria-label="Start"><span class="mark" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-labelledby="mark-title-2"><title id="mark-title-2">AMWAYFINDER mark: a winding route from a green start dot to an orange finish dot</title><path d="M25 105 C25 75 95 85 90 55 C85 30 35 40 40 18" fill="none" stroke="#1F4D3A" stroke-width="9" stroke-linecap="round"/><circle cx="25" cy="105" r="9" fill="#1F4D3A"/><circle cx="40" cy="15" r="12" fill="#E8833A"/></svg></span><span><span style="font-weight:800;color:#A8501A">AM</span><span style="font-weight:600">WAYFINDER</span></span></button>
+          <span class="cc-tag">Ride plan</span>
+        </header>
+        <div class="cc-centre">
+          <section class="cc-screen" data-tab="Start">
+            <div class="cc-hero">
+              <div><h2 tabindex="-1">Plan a ride</h2><p class="cc-lead">Choose where you start and finish. We'll find the route, the best time and a coffee stop.</p></div>
+              <figure class="picture"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Drawing of a winding road from a start dot up to a coffee cup, with a bike beside it"><rect width="200" height="200" fill="var(--surface)"/><g stroke="var(--ink)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M0 168 C40 150 80 158 110 170 C140 158 170 150 200 162 L200 200 L0 200 Z" fill="var(--card)"/><path d="M0 168 C40 150 80 158 110 170 C140 158 170 150 200 162 L200 200 L0 200 Z" fill="none" transform="translate(1 -1)" opacity=".22"/><path d="M34 176 C40 140 150 150 146 112 C142 78 70 92 80 62" fill="none"/><path d="M34 176 C40 140 150 150 146 112 C142 78 70 92 80 62" fill="none" transform="translate(-1 1)" opacity=".22"/><path d="M28 176 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0" fill="var(--ink)"/><path d="M28 176 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0" fill="none" transform="translate(1 -1)" opacity=".22"/><path d="M70 22 h36 v20 a13 13 0 0 1 -13 13 h-10 a13 13 0 0 1 -13 -13 z" fill="var(--accent)"/><path d="M70 22 h36 v20 a13 13 0 0 1 -13 13 h-10 a13 13 0 0 1 -13 -13 z" fill="none" transform="translate(-1 1)" opacity=".22"/><path d="M106 28 c11 0 11 14 0 14" fill="none"/><path d="M106 28 c11 0 11 14 0 14" fill="none" transform="translate(1 -1)" opacity=".22"/><path d="M62 60 h52" fill="none"/><path d="M62 60 h52" fill="none" transform="translate(-1 1)" opacity=".22"/><path d="M80 16 c-4 -5 4 -7 0 -12 M94 16 c-4 -5 4 -7 0 -12" fill="none"/><path d="M80 16 c-4 -5 4 -7 0 -12 M94 16 c-4 -5 4 -7 0 -12" fill="none" transform="translate(1 -1)" opacity=".22"/><path d="M120 140 a13 13 0 1 0 26 0 a13 13 0 1 0 -26 0" fill="none"/><path d="M120 140 a13 13 0 1 0 26 0 a13 13 0 1 0 -26 0" fill="none" transform="translate(-1 1)" opacity=".22"/><path d="M164 140 a13 13 0 1 0 26 0 a13 13 0 1 0 -26 0" fill="none"/><path d="M164 140 a13 13 0 1 0 26 0 a13 13 0 1 0 -26 0" fill="none" transform="translate(1 -1)" opacity=".22"/><path d="M133 140 l16 -22 h20 l8 22 M149 118 l-4 -8 h-6 M169 118 l2 -8 h6 M153 140 l16 -22" fill="none"/><path d="M133 140 l16 -22 h20 l8 22 M149 118 l-4 -8 h-6 M169 118 l2 -8 h6 M153 140 l16 -22" fill="none" transform="translate(-1 1)" opacity=".22"/></g></svg></figure>
+            </div>
+            <button type="button" class="primary" data-next>Open the map</button>
+          </section>
+          <section class="cc-screen" data-tab="Map" hidden>
+            <button type="button" class="cc-back" data-back>‹ Back</button>
+            <div><h2 tabindex="-1">Where do you start and finish?</h2><p class="cc-lead">Tap the map once for your start and again for your finish. Drag the map to find your area.</p></div>
+            <figure class="map" data-map="pick"></figure>
+            <fieldset class="cc-card"><legend class="field-title">Ride type</legend><label class="choice"><input type="radio" name="kind" data-price="" required><span>One way to a finish</span></label><label class="choice"><input type="radio" name="kind" data-price="" required><span>Loop back to the start</span></label></fieldset>
+            <label class="cc-card text-field"><span class="field-title">Start</span><input type="text" data-point="start" placeholder="Tap the map" required></label>
+            <label class="cc-card text-field"><span class="field-title">Finish or turning point</span><input type="text" data-point="finish" placeholder="Tap the map again" required></label>
+            <label class="cc-card text-field"><span class="field-title">Name this ride (optional)</span><input type="text"></label>
+            <button type="button" class="primary" data-next>Find routes</button>
+          </section>
+          <section class="cc-screen" data-tab="Route" hidden>
+            <button type="button" class="cc-back" data-back>‹ Back</button>
+            <div><h2 tabindex="-1">Choose a route</h2><p class="cc-lead">Each route shows its road surface. Dirt and off-road stretches are flagged.</p></div>
+            <figure class="map" data-map="routes"></figure>
+            <p class="legend"><span><i></i>Tarmac</span><span><i class="flag"></i>Gravel or off-road</span></p>
+            <fieldset class="cc-card"><legend class="field-title">Route</legend><label class="choice"><input type="radio" name="route" data-price="" required><span>Quiet lanes: all tarmac</span></label><label class="choice"><input type="radio" name="route" data-price="" required><span>Direct: 3 km of gravel flagged</span></label><label class="choice"><input type="radio" name="route" data-price="" required><span>Scenic: 9 km off-road flagged</span></label></fieldset>
+            <button type="button" class="primary" data-next>Check the weather</button>
+          </section>
+          <section class="cc-screen" data-tab="Best time" hidden>
+            <button type="button" class="cc-back" data-back>‹ Back</button>
+            <div><h2 tabindex="-1">Best time to go</h2><p class="cc-lead">Weather and wind along your route for the next few days. The best times are marked.</p></div>
+            <fieldset class="cc-card"><legend class="field-title">Day and time</legend><label class="choice"><input type="radio" name="time" data-price="" required><svg class="wx" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5" fill="#E8833A"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2" stroke="#E8833A" stroke-width="2" stroke-linecap="round"/></svg><span><b class=best>Best:</b> Sat 12 Dec, 9am: 7°C, dry, light tailwind home</span></label><label class="choice"><input type="radio" name="time" data-price="" required><svg class="wx" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17a4 4 0 0 1 0-8 5 5 0 0 1 9.6 1A3.5 3.5 0 0 1 17 17z" fill="#FFFFFF" stroke="#55665D" stroke-width="1.6"/></svg><span>Sat 12 Dec, 1pm: 9°C, cloudy, crosswind</span></label><label class="choice"><input type="radio" name="time" data-price="" required><svg class="wx" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5" fill="#E8833A"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2" stroke="#E8833A" stroke-width="2" stroke-linecap="round"/></svg><span><b class=best>Best:</b> Sun 13 Dec, 10am: 6°C, dry, light wind</span></label><label class="choice"><input type="radio" name="time" data-price="" required><svg class="wx" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14a4 4 0 0 1 0-8 5 5 0 0 1 9.6 1A3.5 3.5 0 0 1 17 14z" fill="#FFFFFF" stroke="#55665D" stroke-width="1.6"/><path d="M9 17l-1 3M13 17l-1 3M17 17l-1 3" stroke="#1F4D3A" stroke-width="1.6" stroke-linecap="round"/></svg><span>Sun 13 Dec, 2pm: showers likely from 3pm</span></label><label class="choice"><input type="radio" name="time" data-price="" required><svg class="wx" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17a4 4 0 0 1 0-8 5 5 0 0 1 9.6 1A3.5 3.5 0 0 1 17 17z" fill="#FFFFFF" stroke="#55665D" stroke-width="1.6"/></svg><span>Mon 14 Dec, 8am: 4°C, dry, headwind out</span></label><label class="choice"><input type="radio" name="time" data-price="" required><svg class="wx" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14a4 4 0 0 1 0-8 5 5 0 0 1 9.6 1A3.5 3.5 0 0 1 17 14z" fill="#FFFFFF" stroke="#55665D" stroke-width="1.6"/><path d="M9 17l-1 3M13 17l-1 3M17 17l-1 3" stroke="#1F4D3A" stroke-width="1.6" stroke-linecap="round"/></svg><span>Mon 14 Dec, 12pm: rain most of the afternoon</span></label></fieldset>
+            <p class="map-note">Sample forecast for this prototype.</p>
+            <button type="button" class="primary" data-next>Find a coffee stop</button>
+          </section>
+          <section class="cc-screen" data-tab="Coffee" hidden>
+            <button type="button" class="cc-back" data-back>‹ Back</button>
+            <div><h2 tabindex="-1">Coffee stop near halfway</h2><p class="cc-lead">We've found stops close to the middle of your ride. Pick one to aim for.</p></div>
+            <figure class="map" data-map="coffee"></figure>
+            <fieldset class="cc-card"><legend class="field-title">Coffee stop</legend><label class="choice"><input type="radio" name="coffee" data-price="" required><span>Riverside café, at halfway</span></label><label class="choice"><input type="radio" name="coffee" data-price="" required><span>Hilltop bakery, 2 km after halfway</span></label><label class="choice"><input type="radio" name="coffee" data-price="" required><span>Village tearoom, 3 km before halfway</span></label></fieldset>
+            <button type="button" class="primary" data-next>Make my plan</button>
+          </section>
+          <section class="cc-screen" data-tab="Your plan" hidden>
+            <div><h2 tabindex="-1">Your ride plan is ready</h2><p class="cc-lead">Route, surface, best time and coffee stop in one plan, ready for your Garmin or phone.</p></div>
+            <figure class="map" data-map="plan"></figure>
+            <dl class="cc-card summary" data-summary></dl>
+            <div class="cc-card"><details><summary>Get the GPX file for your Garmin</summary><p>In the app, this gives you the route file for your Garmin or similar device. In this prototype nothing downloads.</p></details></div>
+            <button type="button" class="primary" data-again>Plan another ride</button>
+          </section>
+        </div>
+        <nav class="cc-tabs" aria-label="Prototype screens"></nav>
+      </section>
+    </section>
+    <section aria-labelledby="h-tasks">
+      <h2 class="list-title" id="h-tasks" tabindex="-1">Three things to try</h2>
+      <ol class="tasks">
+        <li><h3>Plan a ride to a coffee stop</h3><p>Do they find the coffee stop step without help?</p></li>
+        <li><h3>Choose a route without dirt stretches</h3><p>Are the surface flags clear enough to choose a route by?</p></li>
+        <li><h3>Get your ride ready for your Garmin</h3><p>Do they spot the GPX button and the best time to go?</p></li>
+      </ol>
+      <div class="scope">
+        <div><h3>Works</h3><p>Tap a start and finish on a live map, choose a route by surface, a day and time, and a coffee stop.</p></div>
+        <div><h3>Left out</h3><p>Sign-in, payment, routes along real roads, turn-by-turn directions and group voting, so it stays on one ride.</p></div>
+      </div>
+    </section>
+  </main>
+</div>
+<script>
+(() => {
+  "use strict";
+  const fonts = document.getElementById("page-fonts");
+  if (fonts?.getAttribute("href")?.startsWith("https://fonts.googleapis.com/")) fonts.type = "text/css";
+
+  const root = document.getElementById("cc");
+  const centre = root.querySelector(".cc-centre");
+  const screens = [...centre.querySelectorAll(".cc-screen")];
+  const nav = root.querySelector(".cc-tabs");
+  const quantity = root.querySelector("#quantity");
+  const exit = root.querySelector("[data-exit]");
+  const S = { area: 0, reached: 0, full: false, opener: null };
+  const icons = {
+    home: "M4 11l8-7 8 7v9H4z",
+    choices: "M4 6h2m4 0h10M4 12h2m4 0h10M4 18h2m4 0h10",
+    count: "M4 8h16l-1 12H5zM8 8V7a4 4 0 0 1 8 0v1",
+    review: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6m-6 4h6",
+    done: "M20 6 9 17l-5-5"
+  };
+  function tabIcon(screen, i) {
+    if (i === 0) return icons.home;
+    if (i === screens.length - 1) return icons.done;
+    if (screen.querySelector(".counter")) return icons.count;
+    if (screen.querySelector("fieldset")) return icons.choices;
+    return icons.review;
+  }
+  const tabs = screens.map((screen, i) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "cc-tab";
+    button.innerHTML = '<i aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + tabIcon(screen, i) + '"/></svg></i>';
+    button.append(document.createTextNode(screen.dataset.tab));
+    button.dataset.area = i;
+    nav.append(button);
+    return button;
+  });
+
+  function reset() {
+    S.reached = 0;
+    for (const radio of centre.querySelectorAll("input[type=radio]")) radio.checked = false;
+    for (const text of centre.querySelectorAll(".text-field :is(input, textarea)")) text.value = "";
+    if (quantity) {
+      quantity.min = Number(quantity.dataset.min) || 1;
+      quantity.value = quantity.min;
+    }
+  }
+  function fillSummary(summary) {
+    const rows = [];
+    let price = 0;
+    function row(label, value) {
+      const pair = document.createElement("div");
+      const term = document.createElement("dt");
+      const detail = document.createElement("dd");
+      term.textContent = label;
+      detail.textContent = value;
+      pair.append(term, detail);
+      rows.push(pair);
+    }
+    const fields = screens.slice(0, S.area + 1).flatMap(screen =>
+      [...screen.querySelectorAll("fieldset, .counter, .text-field")]);
+    for (const field of fields) {
+      if (field.contains(quantity)) {
+        row(field.querySelector("label").textContent, quantity.value);
+      } else if (field.matches(".text-field")) {
+        const text = field.querySelector("input, textarea");
+        if (text.validity.valid && text.value.trim()) row(field.querySelector("span").textContent, text.value);
+      } else {
+        const picked = field.querySelector(":checked");
+        if (picked) {
+          row(field.querySelector("legend").textContent, picked.labels[0].textContent.trim());
+          price += Number(picked.dataset.price) || 0;
+        }
+      }
+    }
+    const total = summary.querySelector(".total");
+    if (total) {
+      const amount = price * (quantity ? quantity.valueAsNumber : 1);
+      const currency = total.dataset.currency;
+      if (/^[A-Z]{3}$/.test(currency)) {
+        total.querySelector("dd").textContent = amount.toLocaleString("en-GB", {
+          style: "currency", currency, minimumFractionDigits: 0, maximumFractionDigits: 2
+        });
+      }
+      rows.push(total);
+    }
+    summary.replaceChildren(...rows);
+  }
+  function refreshTabs() {
+    tabs.forEach((tab, i) => {
+      tab.disabled = i > S.reached;
+      if (i === S.area) tab.setAttribute("aria-current", "page");
+      else tab.removeAttribute("aria-current");
+    });
+  }
+  function setArea(index, focus = true) {
+    S.area = index;
+    screens.forEach((screen, i) => { screen.hidden = index !== i; });
+    screens[index].querySelectorAll("[data-summary]").forEach(fillSummary);
+    centre.scrollTop = 0;
+    refreshTabs();
+    if (focus) screens[index].querySelector("h2").focus({ preventScroll: true });
+    if (focus && !S.full && root.getBoundingClientRect().top < 0) root.scrollIntoView({ block: "start" });
+  }
+  function next() {
+    for (const field of screens[S.area].querySelectorAll("input, textarea")) {
+      if (field.closest(".text-field") && field.required && !field.value.trim()) field.value = "";
+      if (!field.reportValidity()) return;
+    }
+    S.reached = Math.max(S.reached, S.area + 1);
+    setArea(S.area + 1);
+  }
+  function changed() {
+    S.reached = S.area;
+    refreshTabs();
+  }
+
+  const behind = () => document.querySelectorAll(".page > header, .page > main > section:not(#prototype), #prototype > div:first-child");
+  function enterFull(opener) {
+    S.full = true;
+    S.opener = opener;
+    document.documentElement.classList.add("cc-full-on");
+    behind().forEach(el => { el.inert = true; });
+    root.classList.add("is-full");
+    root.setAttribute("role", "dialog");
+    root.setAttribute("aria-modal", "true");
+    exit.hidden = false;
+    setArea(0);
+  }
+  function exitFull() {
+    S.full = false;
+    document.documentElement.classList.remove("cc-full-on");
+    behind().forEach(el => { el.inert = false; });
+    root.classList.remove("is-full");
+    root.removeAttribute("role");
+    root.removeAttribute("aria-modal");
+    exit.hidden = true;
+    S.opener.focus();
+  }
+
+  root.addEventListener("input", changed);
+  root.addEventListener("click", event => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    const action = button.dataset;
+    if ("pick" in action) {
+      const title = button.querySelector("strong").textContent.trim();
+      const option = [...screens[1].querySelectorAll(".choice")].find(label => label.textContent.trim() === title);
+      if (option) {
+        option.querySelector("input").checked = true;
+        changed();
+      }
+      next();
+    } else if ("next" in action) next();
+    else if ("back" in action) setArea(S.area - 1);
+    else if ("area" in action) setArea(Number(action.area));
+    else if ("home" in action) setArea(0);
+    else if ("exit" in action) exitFull();
+    else if ("again" in action) { reset(); setArea(0); }
+    else if ("step" in action) {
+      if (action.step === "1") quantity.stepUp();
+      else quantity.stepDown();
+      changed();
+    }
+  });
+  document.querySelector("[data-try]").addEventListener("click", event => enterFull(event.currentTarget));
+  document.querySelector("[data-goals]").addEventListener("click", () => document.getElementById("h-tasks").focus());
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && S.full) exitFull();
+  });
+  reset();
+  setArea(0, false);
+})();
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" crossorigin="anonymous"></script>
+<script>
+{
+  const cc = document.getElementById("cc");
+  const GREEN = "#1F4D3A", ORANGE = "#E8833A", FLAG = "#A8501A";
+  const pts = { start: null, finish: null };
+  const maps = new Map();
+  const ROUTES = [
+    { label: "Quiet lanes: all tarmac", off: 0.18, km: 0, from: 0 },
+    { label: "Direct: 3 km of gravel flagged", off: 0.02, km: 3, from: 0.3 },
+    { label: "Scenic: 9 km off-road flagged", off: -0.2, km: 9, from: 0.55 }
+  ];
+  const COFFEE = [
+    { label: "Riverside café, at halfway", m: 0 },
+    { label: "Hilltop bakery, 2 km after halfway", m: 2000 },
+    { label: "Village tearoom, 3 km before halfway", m: -3000 }
+  ];
+  const picked = name => {
+    const box = cc.querySelector(`input[name="${name}"]:checked`);
+    return box ? box.parentElement.textContent.trim() : null;
+  };
+  const input = which => cc.querySelector(`[data-point="${which}"]`);
+
+  function geometry(r) {
+    const s = pts.start, f = pts.finish, lat0 = s[0], k = Math.cos(lat0 * Math.PI / 180) * 111320, kl = 110540;
+    const toXY = p => [(p[1] - s[1]) * k, (p[0] - lat0) * kl];
+    const toLL = q => [lat0 + q[1] / kl, s[1] + q[0] / k];
+    const F = toXY(f), len = Math.hypot(F[0], F[1]) || 1, nx = -F[1] / len, ny = F[0] / len;
+    const at = (t, o) => [F[0] * t + nx * o * len, F[1] * t + ny * o * len];
+    let ctrl = [[0, 0], at(0.33, r.off), at(0.66, r.off * 0.8), F];
+    if (picked("kind") === "Loop back to the start") ctrl = ctrl.concat([at(0.6, r.off - 0.3), at(0.25, r.off - 0.25), [0, 0]]);
+    const line = [];
+    for (let i = 0; i < ctrl.length - 1; i++) {
+      const p0 = ctrl[i - 1] || ctrl[i], p1 = ctrl[i], p2 = ctrl[i + 1], p3 = ctrl[i + 2] || p2;
+      for (let j = 0; j < 20; j++) {
+        const t = j / 20, t2 = t * t, t3 = t2 * t;
+        const c = (a, b, c2, d) => 0.5 * (2 * b + (-a + c2) * t + (2 * a - 5 * b + 4 * c2 - d) * t2 + (-a + 3 * b - 3 * c2 + d) * t3);
+        line.push([c(p0[0], p1[0], p2[0], p3[0]), c(p0[1], p1[1], p2[1], p3[1])]);
+      }
+    }
+    line.push(ctrl[ctrl.length - 1]);
+    const cum = [0];
+    for (let i = 1; i < line.length; i++) cum.push(cum[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
+    const total = cum[cum.length - 1];
+    const pointAt = d => {
+      d = Math.max(0, Math.min(total, d));
+      let i = 1; while (i < cum.length - 1 && cum[i] < d) i++;
+      const a = line[i - 1], b = line[i], t = (d - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1);
+      return toLL([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+    };
+    const part = (a, b) => {
+      const out = [pointAt(a)];
+      line.forEach((p, i) => { if (cum[i] > a && cum[i] < b) out.push(toLL(p)); });
+      out.push(pointAt(b));
+      return out;
+    };
+    return { total, pointAt, part };
+  }
+
+  function pin(group, ll, colour) {
+    L.circleMarker(ll, { radius: 9, color: "#FFFFFF", weight: 3, fillColor: colour, fillOpacity: 1 }).addTo(group);
+  }
+  function square(group, ll, chosen) {
+    L.marker(ll, { icon: L.divIcon({ className: "", iconSize: [16, 16],
+      html: `<span style="display:block;width:16px;height:16px;border-radius:4px;border:2px solid ${GREEN};background:${chosen ? ORANGE : "#FFFFFF"}"></span>` }) }).addTo(group);
+  }
+  function caption(fig, text) { fig.querySelector("figcaption").textContent = text; }
+
+  function setup(fig) {
+    fig.innerHTML = '<div class="live"></div><figcaption></figcaption>';
+    const map = L.map(fig.querySelector(".live"), { zoomControl: true, attributionControl: true }).setView([51.5072, -0.1276], 10);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(map);
+    const group = L.layerGroup().addTo(map);
+    if (fig.dataset.map === "pick") {
+      map.on("click", event => {
+        const which = !pts.start || pts.finish ? "start" : "finish";
+        if (which === "start") { pts.finish = null; input("finish").value = ""; }
+        pts[which] = [event.latlng.lat, event.latlng.lng];
+        const box = input(which);
+        box.value = `Pin at ${event.latlng.lat.toFixed(4)}, ${event.latlng.lng.toFixed(4)}`;
+        box.dispatchEvent(new Event("input", { bubbles: true }));
+        draw(fig);
+      });
+    }
+    const entry = { map, group, fitted: "" };
+    maps.set(fig, entry);
+    return entry;
+  }
+
+  function draw(fig) {
+    const entry = maps.get(fig) || setup(fig);
+    const { map, group } = entry, mode = fig.dataset.map;
+    map.invalidateSize();
+    group.clearLayers();
+    const bounds = [];
+    if (pts.start) { pin(group, pts.start, GREEN); bounds.push(pts.start); }
+    if (pts.finish) { pin(group, pts.finish, ORANGE); bounds.push(pts.finish); }
+    if (mode === "pick") {
+      if (!pts.start) caption(fig, "Tap the map to drop your start pin.");
+      else if (!pts.finish) caption(fig, "Now tap where you finish, or where you turn back on a loop.");
+      else caption(fig, `About ${Math.round(geometry(ROUTES[1]).total / 1000)} km. Tap again to start over.`);
+    } else if (pts.start && pts.finish) {
+      const route = picked("route"), coffee = picked("coffee");
+      const list = mode === "routes" ? ROUTES : ROUTES.filter(r => r.label === route);
+      let text = "";
+      for (const r of list) {
+        const g = geometry(r), on = mode !== "routes" || r.label === route;
+        const all = g.part(0, g.total);
+        all.forEach(p => bounds.push(p));
+        L.polyline(all, { color: GREEN, weight: on ? 6 : 4, opacity: on ? 1 : 0.4 }).addTo(group);
+        if (r.km) {
+          const a = g.total * r.from, b = Math.min(g.total, a + r.km * 1000);
+          L.polyline(g.part(a, b), { color: FLAG, weight: on ? 7 : 5, opacity: on ? 1 : 0.5 }).addTo(group);
+        }
+        if (mode === "routes" && on) text = `${r.label.split(":")[0]}: about ${Math.round(g.total / 1000)} km.`;
+        if (mode === "coffee") {
+          const half = g.total / 2;
+          L.circleMarker(g.pointAt(half), { radius: 14, color: ORANGE, weight: 2, dashArray: "4 4", fill: false }).addTo(group);
+          COFFEE.forEach(c => square(group, g.pointAt(half + c.m), c.label === coffee));
+          text = `Halfway is at about ${Math.round(half / 1000)} km. Squares are coffee stops near it.`;
+        }
+        if (mode === "plan") {
+          const c = COFFEE.find(x => x.label === coffee);
+          if (c) square(group, g.pointAt(g.total / 2 + c.m), true);
+          text = `About ${Math.round(g.total / 1000)} km${c ? ", with your coffee stop near halfway" : ""}.`;
+        }
+      }
+      if (mode === "routes" && !route) text = "Pick a route below to see its distance.";
+      caption(fig, text);
+    }
+    const key = JSON.stringify([pts, picked("kind"), mode === "routes" ? "" : picked("route")]);
+    if (bounds.length > 1 && entry.fitted !== key) { map.fitBounds(bounds, { padding: [24, 24] }); entry.fitted = key; }
+  }
+
+  function drawVisible() {
+    cc.querySelectorAll("[data-map]").forEach(fig => {
+      if (!fig.closest(".cc-screen").hidden) draw(fig);
+    });
+  }
+  if (typeof L === "undefined") {
+    cc.querySelectorAll("[data-map]").forEach(fig => {
+      fig.innerHTML = "<figcaption>The map couldn't load. Check your connection and reload the page.</figcaption>";
+    });
+  } else {
+    cc.addEventListener("click", event => {
+      if (event.target.closest("[data-again]")) { pts.start = null; pts.finish = null; }
+      if (!event.target.closest(".leaflet-container")) drawVisible();
+    });
+    cc.addEventListener("change", drawVisible);
+    document.querySelector("[data-try]").addEventListener("click", () => setTimeout(drawVisible, 50));
+    window.addEventListener("resize", drawVisible);
+    drawVisible();
+  }
+}
+
+</script>
+</body>
+</html>
