@@ -14,12 +14,12 @@ Then open http://localhost:8787. Phones on the same Wi-Fi can open `http://<your
 
 One screen: the map fills the background and the plan builds up in a panel beside it (a sheet you can pull up on a phone).
 
-1. **Where**: tap the map. The first tap is the start, every tap after adds a place to ride through. Drag a pin to move it, or remove it from the list. You can also search for a start and where you ride to, or start from your location. Loop or one way.
+1. **Where**: tap the map. The first tap is the start, every tap after adds a place to ride through. Drag a pin to move it, or remove it from the list. You can also search for a start, the furthest point you ride out to and places to ride through, or start from your location. With a keyboard, Enter on the map adds a point at its centre. Loop or one way.
 2. **When**: in the same panel, say roughly when you want to go: a day (Saturday by default), early, morning, afternoon or any time, and your pace.
-3. **Route**: it appears as soon as there are two points. With two points you get three routes to compare; with more, the one route through them in order. Each shows distance, climb, ride time, a height profile, the surface (gravel and off-road in orange on the map) and turns across traffic.
+3. **Route**: it appears as soon as there are two points. With two points you get three routes to compare; with more, the one route through them in order. Each shows distance, climb, ride time, a height profile, the surface (gravel and off-road in orange on the map, with the longest stretch named, like "1.4 km path (The Tamsin Trail) near Ham") and turns across busy roads (only turns onto or off trunk, primary and secondary roads count). Chips like Shortest or Fewest busy-road turns show only when the difference is clear.
 4. **Best times**: start times around when you said, as tiles with weather and wind, the best one picked for you. Other days only show if the weather is clearly better. Switch the map from Surface to Wind to see where you'd have a headwind, crosswind or tailwind, for the hour you'd be on each stretch.
-5. **Coffee**: cafés near halfway, cyclist-friendly ones first, on the map and in the panel. The route is re-made to pass the one you pick.
-6. **Plan**: a summary, a GPX for Garmin, the plan to send as it is, or a group vote. It shows how long planning took from your first point, against the 5 minute aim.
+5. **Coffee**: cafés near halfway, cyclist-friendly ones first, on the map and in the panel. Listings within 100 m are merged, cafés over 800 m off the route are dropped unless they are cycle cafés, arrival times include the detour, and a short hand-picked list of riders' favourites (Ryka's, Box Hill Servery, Peaslake Village Stores) is marked for the test area. The route is re-made to pass the one you pick. With No stop, ride times drop the 30 minute stop.
+6. **Plan**: a summary, a GPX for Garmin, the plan to send as it is, or a group vote. The 5 minute timer starts at your first point (not the sample) and stops at the first useful output: a GPX download, the plan sent or the vote sent. Each run is logged for the browser session under About, with time to plan and time to output. The GPX carries heights from BRouter. Starts that end within 30 minutes of sunset say lights are needed, and below 2°C there is an ice warning.
 
 Every part updates by itself when you move a pin or change the time. "About" in the panel has the three things to try and what riders told us.
 
@@ -68,7 +68,7 @@ localStorage.setItem("amwayfinder.voteApi", "https://amwayfinder-votes.<your-acc
 | Weather and wind | Open-Meteo, blending national models such as the Met Office, ECMWF and DWD ICON. Hourly wind speed, gusts and direction at 10 m | Sample forecast, labelled on screen |
 | Routes | OSRM bike profile run by FOSSGIS, routing.openstreetmap.de | Sketched routes, labelled as not real roads |
 | Road surface and climb | OpenStreetMap surface tags and heights, read along each route by BRouter (brouter.de); the Overpass API as a backup for surface | Sample data, labelled on screen |
-| Cafés, bike parking | OpenStreetMap via the Overpass API and its mirrors; Nominatim if Overpass hasn't answered in 5 seconds (no bike parking then) | Sample stops, labelled on screen |
+| Cafés, bike parking | OpenStreetMap via the Overpass API and its mirrors; Nominatim if Overpass hasn't answered in 5 seconds (no bike parking then). Overpass mirrors are tried one after another, only after a failure, and Nominatim calls are spaced at one a second | Sample stops, labelled on screen |
 | Café ratings and reviews | Google Maps (Places API New) | A Google Maps link only |
 | Place search | Nominatim (OpenStreetMap) | Tap the map instead |
 | Group votes | The vote server in `api/`, on Cloudflare Workers | Example votes, and replies pasted in the chat |

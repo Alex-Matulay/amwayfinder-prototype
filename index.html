@@ -62,9 +62,12 @@ legend { padding: 0; }
 
 /* Summary at the top of the panel */
 .ride-head { display: grid; gap: 8px; }
-.ride-name { font: 600 22px/1.15 var(--display); color: var(--ink); border: 0; background: none; padding: 2px 0; width: 100%; border-bottom: 1px dashed transparent; }
-.ride-name:hover, .ride-name:focus { border-bottom-color: var(--field); outline: none; }
-.ride-name::placeholder { color: var(--ink); opacity: 1; }
+.name-label { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.name-wrap { position: relative; margin-top: -6px; }
+.ride-name { font: 600 22px/1.15 var(--display); color: var(--ink); border: 0; background: none; padding: 4px 30px 4px 0; width: 100%; border-bottom: 1px dashed var(--field); }
+.ride-name:hover, .ride-name:focus { border-bottom: 1px solid var(--ink); outline: none; }
+.ride-name::placeholder { color: var(--muted); opacity: 1; }
+.pencil { position: absolute; right: 4px; top: 50%; width: 18px; height: 18px; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 .stats { font-size: 14px; color: var(--muted); }
 .stats b { color: var(--ink); font-weight: 600; }
 .hint { background: var(--soft); border-radius: var(--r-ctl); padding: 10px 12px; font-size: 14.5px; display: grid; gap: 6px; }
@@ -92,6 +95,12 @@ legend { padding: 0; }
 .search { display: flex; gap: 6px; align-items: center; }
 .search .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--ink); flex: none; }
 .search .dot.fin { background: var(--brand); }
+.search .dot.via { background: var(--card); border: 2px solid var(--ink); width: 14px; height: 14px; display: grid; place-items: center; font-size: 11px; font-weight: 600; line-height: 1; }
+.warn { color: var(--am); font-weight: 600; }
+.tile span small.warn { color: var(--am); }
+.flag-label { display: inline-block; white-space: nowrap; background: #fff; color: #A8501A; border: 1.5px solid #A8501A; border-radius: 10px; padding: 1px 7px; font: 600 12px/1.4 var(--body); box-shadow: 0 1px 4px rgba(0,0,0,.2); }
+#map:focus-visible::after { content: ""; position: absolute; z-index: 999; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border: 2px solid var(--ink); border-radius: 50%; box-shadow: 0 0 0 2px #fff; pointer-events: none; }
+.heard ol { padding-left: 20px; display: grid; gap: 3px; }
 .search input, .text-field input { flex: 1; width: 100%; min-width: 0; min-height: 40px; padding: 6px 10px; font: inherit; font-size: 15px; color: var(--ink); background: var(--paper); border: 1px solid var(--field); border-radius: var(--r-ctl); }
 .search button { min-height: 40px; }
 .points { list-style: none; display: grid; gap: 2px; font-size: 14.5px; }
@@ -235,7 +244,7 @@ legend { padding: 0; }
 </head>
 <body>
 <div class="app">
-  <div class="bigmap" id="map" role="application" aria-label="Map. Tap to add a point to your ride." tabindex="0"></div>
+  <div class="bigmap" id="map" role="application" aria-label="Map. Tap to add a point to your ride. With a keyboard, arrow keys move the map and Enter adds a point at its centre." tabindex="0"></div>
 
   <div class="map-tools">
     <div class="float layer" role="group" aria-label="What the route shows">
@@ -258,8 +267,8 @@ legend { padding: 0; }
 
       <div data-planner>
         <div class="ride-head">
-          <label class="visually-hidden" for="ride-name" hidden>Ride name</label>
-          <input id="ride-name" class="ride-name" type="text" data-name placeholder="Plan a ride" aria-label="Ride name" autocomplete="off">
+          <label class="name-label" for="ride-name">Name your ride</label>
+          <div class="name-wrap"><input id="ride-name" class="ride-name" type="text" data-name placeholder="Plan a ride" autocomplete="off"><svg class="pencil" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></div>
           <p class="stats" data-stats></p>
         </div>
       </div>
@@ -276,7 +285,8 @@ legend { padding: 0; }
           <label><input type="radio" name="kind" value="oneway"><span>One way to a finish</span></label>
         </div>
         <form class="search" data-search="start"><span class="dot" aria-hidden="true"></span><input id="q-start" type="search" autocomplete="off" enterkeyhint="search" placeholder="Start: town, postcode or café" aria-label="Start"><button class="ghost">Find</button></form>
-        <form class="search" data-search="finish"><span class="dot fin" aria-hidden="true"></span><input id="q-finish" type="search" autocomplete="off" enterkeyhint="search" placeholder="Ride to: where you turn for home" aria-label="Ride to"><button class="ghost">Find</button></form>
+        <form class="search" data-search="finish"><span class="dot fin" aria-hidden="true"></span><input id="q-finish" type="search" autocomplete="off" enterkeyhint="search" placeholder="Ride out to: your furthest point" aria-label="Ride out to, your furthest point"><button class="ghost">Find</button></form>
+        <form class="search" data-search="via"><span class="dot via" aria-hidden="true">+</span><input id="q-via" type="search" autocomplete="off" enterkeyhint="search" placeholder="Add a place to ride through" aria-label="Add a place to ride through"><button class="ghost">Add</button></form>
         <ol class="points" data-points></ol>
         <div class="tools">
           <button type="button" class="text-button" data-locate>Start from my location</button>
@@ -405,6 +415,7 @@ legend { padding: 0; }
           <li>"Value is in community" <span>→ send the plan to your group, and let them vote</span></li>
         </ul>
       </div>
+      <div class="heard" data-testlog-wrap><h3>Timed runs in this browser session</h3><div data-testlog></div></div>
       <div class="about-grid">
         <div><h3>Works for real</h3><p>Routes, surface, climb, forecast and cafés are live. The GPX opens in Garmin Connect. The vote link opens a real voting screen for each friend.</p></div>
         <div><h3>Needs a server</h3><p>Votes sync between phones only with the vote server running. Without it, the tally shows example votes.</p></div>
@@ -443,24 +454,37 @@ legend { padding: 0; }
       return await r.json();
     } finally { clearTimeout(timer); }
   }
-  // OpenStreetMap's query service. Public servers are often busy or broken, so ask the main one first and bring in
-  // a mirror every 2.5 seconds until one gives a real answer. A broken mirror often answers 200 with an error page.
+  // Nominatim asks for no more than one request a second, so every call to it waits its turn here.
+  let nomChain = Promise.resolve(), nomLast = 0;
+  function nominatim(url, opts = {}, ms = 10000) {
+    const go = nomChain.then(async () => {
+      const wait = nomLast + 1100 - Date.now();
+      if (wait > 0) await new Promise(r => setTimeout(r, wait));
+      nomLast = Date.now();
+      return getJSON(url, opts, ms);
+    });
+    nomChain = go.catch(() => {});
+    return go;
+  }
+  // OpenStreetMap's query service. Ask the main server, and only try the next mirror after one fails, to keep the
+  // load fair when several testers plan at once. A broken mirror often answers 200 with an error page.
   const OVERPASS = [
     "https://overpass-api.de/api/interpreter",
     "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
     "https://overpass.kumi.systems/api/interpreter",
     "https://overpass.private.coffee/api/interpreter",
   ];
-  function overpass(q, ms = 20000) {
-    let done = false;
-    const ask = (url, k) => new Promise(r => setTimeout(r, k * 2500)).then(async () => {
-      if (done) throw new Error("Not needed");
-      const j = await getJSON(url, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "data=" + encodeURIComponent(q) }, ms);
-      if (!Array.isArray(j.elements) || /error/i.test(j.remark || "")) throw new Error("Bad answer");
-      done = true;
-      return j;
-    });
-    return Promise.any(OVERPASS.map(ask)).catch(() => { throw new Error("No map data server answered"); });
+  async function overpass(q, ms = 12000, stop = () => false) {
+    let last = new Error("No map data server answered");
+    for (const url of OVERPASS) {
+      if (stop()) throw new Error("Not needed");
+      try {
+        const j = await getJSON(url, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "data=" + encodeURIComponent(q) }, ms);
+        if (Array.isArray(j.elements) && !/error/i.test(j.remark || "")) return j;
+        last = new Error("Bad answer");
+      } catch (e) { last = e; }
+    }
+    throw last;
   }
 
   /* ---------- Geometry ---------- */
@@ -530,7 +554,7 @@ legend { padding: 0; }
     slots: null, slotsKey: "", slotIdx: null, slotsLive: true, cands: null, nearCount: 0, nearExact: true, wantDay: null, wantPart: "morning", wantT: null,
     cafes: null, cafesKey: "", cafeIdx: null, cafesLive: true, googleLive: false, vote: null,
     plan: null, planKey: "", fitKey: "init", layer: "surface",
-    t0: null, tDone: null,
+    t0: null, tPlan: null, tOut: null, timerOff: false,
     gen: { route: 0, time: 0, coffee: 0, plan: 0 }
   });
   let st = fresh();
@@ -547,20 +571,35 @@ legend { padding: 0; }
 
   /* ---------- Points on the map ---------- */
   async function reverse(ll) {
-    const j = await getJSON(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=16&accept-language=en&lat=${ll[0].toFixed(5)}&lon=${ll[1].toFixed(5)}`, {}, 8000);
+    const j = await nominatim(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=16&accept-language=en&lat=${ll[0].toFixed(5)}&lon=${ll[1].toFixed(5)}`, {}, 8000);
     const a = j.address || {};
     const parts = [j.name || a.road || a.hamlet || a.village || a.suburb, a.village || a.town || a.suburb || a.city || a.county];
     return [...new Set(parts.filter(Boolean))].slice(0, 2).join(", ") || null;
   }
-  function nameLater(p) {
-    if (p.name) return;
-    reverse(p.ll).then(n => n, () => null).then(n => {
-      p.name = n || `Pin at ${p.ll[0].toFixed(4)}, ${p.ll[1].toFixed(4)}`;
-      renderPoints();
-    });
+  let nameTimer = 0;
+  function nameLater() {
+    clearTimeout(nameTimer);
+    nameTimer = setTimeout(async () => {
+      for (const p of st.points.filter(x => !x.name && !x.naming)) {
+        p.naming = true;
+        const n = await reverse(p.ll).catch(() => null);
+        p.naming = false;
+        if (!st.points.includes(p)) continue;
+        p.name = n || `Pin at ${p.ll[0].toFixed(4)}, ${p.ll[1].toFixed(4)}`;
+        renderPoints();
+      }
+    }, 1200);
+  }
+  // The village or town near a point, for naming rough stretches. Cached, since stretches repeat across routes.
+  const placeCache = new Map();
+  function placeNear(ll) {
+    const key = ll.map(v => v.toFixed(3)).join();
+    if (!placeCache.has(key)) placeCache.set(key, nominatim(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&accept-language=en&lat=${ll[0].toFixed(5)}&lon=${ll[1].toFixed(5)}`, {}, 8000)
+      .then(j => { const a = j.address || {}; return a.village || a.hamlet || a.town || a.suburb || a.city || null; }, () => null));
+    return placeCache.get(key);
   }
   function pointsChanged(fit = false) {
-    if (!st.t0 && st.points.length) st.t0 = Date.now();
+    if (!st.t0 && st.points.length && !st.timerOff) st.t0 = Date.now();
     if (fit) st.fitKey = "";
     $(".error", screenBy("where")).textContent = "";
     renderPoints();
@@ -583,7 +622,8 @@ legend { padding: 0; }
   const pointRole = i => i === 0 ? "start" : (st.kind === "oneway" && i === st.points.length - 1 ? "finish" : "via");
   function renderPoints() {
     const loop = st.kind === "loop";
-    $("#q-finish").placeholder = loop ? "Ride to: where you turn for home" : "Finish: town, postcode or café";
+    $("#q-finish").placeholder = loop ? "Ride out to: your furthest point" : "Finish: town, postcode or café";
+    $("#q-finish").setAttribute("aria-label", loop ? "Ride out to, your furthest point" : "Finish");
     if (document.activeElement !== $("#q-start")) $("#q-start").value = st.points[0]?.name || "";
     const last = st.points.length > 1 ? st.points[st.points.length - 1] : null;
     if (document.activeElement !== $("#q-finish")) $("#q-finish").value = last?.name || "";
@@ -612,13 +652,19 @@ legend { padding: 0; }
     const err = $(".error", screenBy("where"));
     err.textContent = "";
     try {
-      const j = await getJSON(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=en&q=${encodeURIComponent(q)}`, {}, 10000);
+      const j = await nominatim(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=en&q=${encodeURIComponent(q)}`, {}, 10000);
       if (!j.length) { err.textContent = `We couldn't find "${q}". Try a town, a postcode or tap the map.`; return; }
       const parts = j[0].display_name.split(",").map(s => s.trim());
       const name = [...new Set([j[0].name || parts[0], parts[1]].filter(Boolean))].join(", ");
       const ll = [Number(j[0].lat), Number(j[0].lon)];
       if (which === "start") setPointAt(0, ll, name, true);
       else if (!st.points.length) err.textContent = "Set your start first: search for it or tap the map.";
+      else if (which === "via") {
+        // A place to ride through goes before the furthest point or finish, once there is one.
+        st.points.splice(st.points.length >= 2 ? st.points.length - 1 : st.points.length, 0, { ll, name });
+        $("#q-via").value = "";
+        pointsChanged(true);
+      }
       else setPointAt(st.points.length < 2 ? 1 : st.points.length - 1, ll, name, true);
     } catch {
       err.textContent = "Place search didn't answer. Tap the map instead.";
@@ -666,10 +712,15 @@ legend { padding: 0; }
         if (g !== runGen) return;
         if (st.slotIdx == null) st.slotIdx = bestSlotIdx();
         renderSlots();
+        if (st.wantT != null && slot() && slot().t.getTime() !== st.wantT)
+          $(".error", screenBy("time")).textContent = `Your ${clock(new Date(st.wantT))} start wouldn't get you back in daylight now, so this is the best start instead.`;
       } else if (step === "coffee") {
         await loadCafes();
         if (g !== runGen) return;
-        if (st.cafeIdx == null && st.cafes) st.cafeIdx = st.cafes.length ? 0 : -1;
+        if (st.cafeIdx == null && st.cafes) {
+          st.cafeIdx = st.cafes.length ? 0 : -1;
+          if (st.cafeIdx === -1) recalcTimes();   // no stop: the ride is half an hour shorter
+        }
         renderCafes();
       } else if (step === "plan") {
         if (route() && slot() && st.cafeIdx != null) await loadPlan();
@@ -726,10 +777,13 @@ legend { padding: 0; }
     const line = makeLine(r.geometry.coordinates.map(([lo, la]) => [la, lo]));
     const side = drivesLeft(wps[0]) ? "right" : "left";
     const steps = r.legs.flatMap(l => l.steps);
-    const cross = steps.filter(s => /^(turn|end of road)$/.test(s.maneuver.type) && (s.maneuver.modifier === side || s.maneuver.modifier === "sharp " + side)).length;
-    let acc = 0;
+    // Turns across the traffic. Which of them meet a busy road is worked out with the surface, from BRouter's road types.
+    const turns = steps.filter(s => /^(turn|end of road)$/.test(s.maneuver.type) && (s.maneuver.modifier === side || s.maneuver.modifier === "sharp " + side))
+      .map(s => ({ ll: [s.maneuver.location[1], s.maneuver.location[0]] }));
+    let acc = 0, at = 0;
     const legEnds = r.legs.map(l => (acc += l.distance));
-    return { line, cross, legEnds, real: true, waypoints: wps };
+    const names = steps.map(s => { const x = { a: at, b: at + s.distance, name: s.name || s.ref || "" }; at = x.b; return x; });
+    return { line, cross: null, turns, names, legEnds, real: true, waypoints: wps };
   }
   function sketch(wps) {
     const P = proj(wps[0][0]), xy = wps.map(P.to), out = [];
@@ -759,16 +813,41 @@ legend { padding: 0; }
     if (/^(track|bridleway|path)$/.test(t.highway)) return "rough";
     return "paved";
   }
-  // Turn surface samples every `step` metres into stretches for the surface bar.
-  function setStretches(r, kinds, step) {
+  // What to call a rough way, so the rider can judge it: "bridleway", "track", "gravel road".
+  function roughLabel(t) {
+    if (/^(bridleway|track|path)$/.test(t.highway)) return t.highway;
+    if (t.highway === "footway") return "footpath";
+    if (t.surface) return t.surface.split(";")[0].replace(/_/g, " ") + " road";
+    return "unsurfaced way";
+  }
+  const most = list => { const n = new Map(); list.forEach(x => { if (x) n.set(x, (n.get(x) || 0) + 1); }); return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] || ""; };
+  // Turn surface samples every `step` metres into stretches for the surface bar, and pick out the longest rough one.
+  function setStretches(r, kinds, step, labels = []) {
     // A single rough sample between paved ones is usually a junction with a track: ignore it.
     kinds.forEach((k, i) => { if (k === "rough" && kinds[i - 1] !== "rough" && kinds[i + 1] !== "rough") kinds[i] = "paved"; });
     const stretches = [];
     kinds.forEach((k, i) => {
       const a = i * step, b = Math.min((i + 1) * step, r.line.total), last = stretches[stretches.length - 1];
-      if (last && last.kind === k) last.b = b; else stretches.push({ a, b, kind: k });
+      if (last && last.kind === k) { last.b = b; last.i1 = i; } else stretches.push({ a, b, kind: k, i0: i, i1: i });
     });
-    r.surface = { stretches, roughKm: stretches.filter(s => s.kind === "rough").reduce((n, s) => n + s.b - s.a, 0) / 1000, live: true };
+    const rough = stretches.filter(s => s.kind === "rough");
+    let worst = null;
+    if (rough.length) {
+      const w = rough.reduce((m, s) => (s.b - s.a > m.b - m.a ? s : m));
+      const nameAt = d => (r.names || []).find(x => d >= x.a && d < x.b)?.name || "";
+      const idx = Array.from({ length: w.i1 - w.i0 + 1 }, (_, k) => w.i0 + k);
+      worst = { a: w.a, b: w.b, label: most(idx.map(i => labels[i])) || "gravel or off-road", name: most(idx.map(i => nameAt((i + .5) * step))) };
+    }
+    r.surface = { stretches, worst, roughKm: rough.reduce((n, s) => n + s.b - s.a, 0) / 1000, live: true };
+  }
+  // Name where the worst stretch is, then redraw. Done after the routes show, so it never holds them up.
+  async function nameWorst(list) {
+    for (const r of list) {
+      const w = r.surface?.worst;
+      if (!w || w.place !== undefined) continue;
+      w.place = await placeNear(pointAt(r.line, (w.a + w.b) / 2));
+      if (st.routes?.includes(r) || st.plan === r) { renderRoutes(); renderPlan(); drawVisible(); }
+    }
   }
   // Road surface, first choice: BRouter, a cycling router on OpenStreetMap data, follows the route through points
   // every few km and reports the surface tags of every road it uses. One quick request per route.
@@ -781,11 +860,16 @@ legend { padding: 0; }
     const rows = j.features?.[0]?.properties?.messages;
     if (!Array.isArray(rows) || rows.length < 3) throw new Error("No surface");
     const iD = rows[0].indexOf("Distance"), iT = rows[0].indexOf("WayTags"), iE = rows[0].indexOf("Elevation");
-    let d = 0;
-    const heights = [];
+    const iLo = rows[0].indexOf("Longitude"), iLa = rows[0].indexOf("Latitude");
+    const BUSY = /^(trunk|primary|secondary)(_link)?$/;
+    let d = 0, prev = null;
+    const heights = [], busy = [];
     const segs = rows.slice(1).map(m => {
       const tags = Object.fromEntries(String(m[iT] || "").split(" ").filter(Boolean).map(t => t.split("=")));
-      const seg = { a: d, b: d + Number(m[iD] || 0), kind: kindOf(tags) };
+      const seg = { a: d, b: d + Number(m[iD] || 0), kind: kindOf(tags), label: roughLabel(tags) };
+      const ll = [Number(m[iLa]) / 1e6, Number(m[iLo]) / 1e6];
+      if (BUSY.test(tags.highway || "")) { busy.push(ll); if (prev) busy.push(prev); }
+      prev = ll;
       d = seg.b;
       if (iE >= 0 && m[iE] !== "" && m[iE] != null && Number.isFinite(Number(m[iE]))) heights.push({ d: seg.b, e: Number(m[iE]) });
       return seg;
@@ -800,16 +884,28 @@ legend { padding: 0; }
       r.climb = up;
     }
     let k = 0;
+    const labels = [];
     for (let x = 0; x < r.line.total; x += step) {
       const at = Math.min(x + step / 2, r.line.total) * scale;
       while (k < segs.length - 1 && segs[k].b < at) k++;
       kinds.push(segs[k].kind);
+      labels.push(segs[k].label);
     }
-    setStretches(r, kinds, step);
+    setStretches(r, kinds, step, labels);
+    // Only turns onto or off a busy road (trunk, primary or secondary) count: turning across a quiet lane isn't the worry.
+    if (r.turns) r.cross = r.turns.filter(t => busy.some(p => Math.abs(p[0] - t.ll[0]) < .001 && Math.abs(p[1] - t.ll[1]) < .0015 && dist(p, t.ll) < 50)).length;
   }
   async function surfaceFor(list) {
-    try { await Promise.all(list.map(surfaceBRouter)); }
-    catch { await surfaceOverpass(list); }
+    // BRouter sometimes answers 502 when busy: retry just the routes that failed, one at a time, before the backup.
+    let left = list;
+    for (let go = 0; go < 2 && left.length; go++) {
+      if (go) await new Promise(ok => setTimeout(ok, 1500));
+      const res = go ? [] : await Promise.allSettled(left.map(surfaceBRouter));
+      if (go) for (const r of left) res.push(await surfaceBRouter(r).then(() => ({ status: "fulfilled" }), () => ({ status: "rejected" })));
+      left = left.filter((_, i) => res[i].status === "rejected");
+    }
+    if (left.length && left.length === list.length) await surfaceOverpass(left);
+    else if (left.length) try { await surfaceOverpass(left); } catch { left.forEach(sampleSurface); st.surfaceLive = false; }
   }
   // Road surface, backup: ask OpenStreetMap's query service for the ways along each route and read their tags.
   async function surfaceOverpass(list) {
@@ -882,6 +978,7 @@ legend { padding: 0; }
     status(scr, "");
     renderRoutes();
     drawVisible();
+    nameWorst(routes);
   }
   function renderRoutes() {
     const scr = screenBy("route"), fs = $("[data-list=route]", scr), src = $(".source", scr), note = $("[data-route-note]", scr);
@@ -911,24 +1008,29 @@ legend { padding: 0; }
     return '<span class="bar" aria-hidden="true">' + r.surface.stretches.map(s =>
       `<i class="${s.kind}" style="width:${((s.b - s.a) / r.line.total * 100).toFixed(2)}%"></i>`).join("") + "</span>";
   }
+  const worstText = w => `${km(w.b - w.a)} ${w.label}${w.name ? ` (${w.name})` : ""}${w.place ? ` near ${w.place}` : ""}`;
   function surfaceText(s) {
     if (s.pending) return "Checking surface…";
     if (s.roughKm < 0.05) return "All tarmac";
     const n = s.stretches.filter(x => x.kind === "rough").length;
-    return `${km(s.roughKm * 1000)} gravel or off-road flagged${n > 1 ? ` in ${n} stretches` : ""}`;
+    if (!s.worst) return `${km(s.roughKm * 1000)} gravel or off-road flagged${n > 1 ? ` in ${n} stretches` : ""}`;
+    if (n === 1) return `Off tarmac: ${worstText(s.worst)}`;
+    return `${km(s.roughKm * 1000)} off tarmac in ${n} stretches. Longest: ${worstText(s.worst)}`;
   }
-  function crossText(n) { return n == null ? "" : `${n} ${st.crossSide} turn${n === 1 ? "" : "s"} across traffic`; }
+  function crossText(n) { return n == null ? "" : `${n} ${st.crossSide} turn${n === 1 ? "" : "s"} across busy roads`; }
   function routeChips() {
     const rs = st.routes, chips = rs.map(() => []);
     if (rs.length < 2) return chips;
-    const best = (fn, label) => {
+    // A chip only when the winner is clearly ahead of the next best, so small differences don't read as reasons.
+    const best = (fn, label, clear) => {
       const v = rs.map(fn);
-      if (v.some(x => x == null) || new Set(v.map(x => x.toFixed(2))).size < 2) return;
-      chips[v.indexOf(Math.min(...v))].push(label);
+      if (v.some(x => x == null)) return;
+      const [a, b] = [...v].sort((x, y) => x - y);
+      if (clear(a, b)) chips[v.indexOf(a)].push(label);
     };
-    best(r => r.line.total, "Shortest");
-    best(r => r.cross, "Fewest turns across traffic");
-    if (rs.every(r => !r.surface.pending)) best(r => r.surface.roughKm, "Smoothest");
+    best(r => r.line.total, "Shortest", (a, b) => b - a >= Math.max(1000, b * .05));
+    best(r => r.cross, "Fewest busy-road turns", (a, b) => b - a >= 2 && (b - a) / b > .2);
+    if (rs.every(r => !r.surface.pending)) best(r => r.surface.roughKm, "Smoothest", (a, b) => b - a >= .5);
     return chips;
   }
   /* ---------- Best time ---------- */
@@ -961,7 +1063,7 @@ legend { padding: 0; }
   const hrs = s => Number(s.slice(11, 13)) + Number(s.slice(14, 16)) / 60;
   // Every daylight start in the forecast, each scored on rain, cold and the wind along the route.
   function buildCands(fc, line, pace) {
-    const H = fc.hourly, rideH = line.total / 1000 / pace + .5, n = Math.max(1, Math.ceil(rideH));
+    const H = fc.hourly, rideH = line.total / 1000 / pace + stopH(), n = Math.max(1, Math.ceil(rideH));
     const sun = {};
     (fc.daily?.time || []).forEach((d, i) => { sun[d] = { rise: hrs(fc.daily.sunrise[i]), set: hrs(fc.daily.sunset[i]) }; });
     const now = Date.now(), cands = [];
@@ -986,11 +1088,40 @@ legend { padding: 0; }
       const outW = avg(head.slice(0, half)), homeW = avg(head.slice(half).length ? head.slice(half) : head);
       const score = rainP * .5 + precip * 15 + Math.max(0, avg(head)) * 1.5 + ws * .3 + Math.max(0, 4 - tMin) * 3;
       const dir = (deg(Math.atan2(vx, vy)) + 360) % 360;
-      cands.push({ i, t, date, hr, rideH, rainP, precip, ws, gust, dir, code, tMin, tMax, outW, homeW, score });
+      cands.push({ i, t, date, hr, rideH, rainP, precip, ws, gust, dir, code, tMin, tMax, outW, homeW, score,
+        setH: sn.set, lights: hr + rideH > sn.set - .5, ice: tMin < 2 });
     }
     return cands;
   }
   const PARTS = { early: [7, 9], morning: [9, 12], afternoon: [12, 15], any: [0, 24] };
+  // A coffee stop adds half an hour. With "No stop" picked, it doesn't.
+  const stopH = () => st.cafeIdx === -1 ? 0 : .5;
+  const hClock = h => clock(new Date(2000, 0, 1, Math.floor(h), Math.round((h % 1) * 60)));
+  function warnings(s) {
+    const w = [];
+    if (s.lights) w.push(`Lights needed: back about ${clock(addH(s.t, s.rideH))}, sunset ${hClock(s.setH)}`);
+    if (s.ice) w.push(`Ice risk: down to ${Math.round(s.tMin)}°C, so take care on shaded lanes`);
+    return w;
+  }
+  // Keep the start time the rider picked when the list is remade (a new pace, a stop added or dropped), if it still fits in daylight.
+  function keepWanted() {
+    if (st.wantT == null || st.slots.some(x => x.t.getTime() === st.wantT)) return;
+    const c = st.cands.find(x => x.t.getTime() === st.wantT);
+    if (!c) return;
+    if (c.date === st.wantDay) {
+      const near = [...st.slots.slice(0, st.nearCount), { ...c }].sort((x, y) => x.t - y.t);
+      st.slots = [...near, ...st.slots.slice(st.nearCount)];
+      st.nearCount = near.length;
+    } else st.slots.push({ ...c });
+  }
+  function recalcTimes() {
+    if (!st.fc || !route()) return;
+    if (st.wantT == null && slot()) st.wantT = slot().t.getTime();
+    st.cands = buildCands(st.fc, route().line, st.pace);
+    suggest();
+    st.slotIdx = bestSlotIdx();
+    renderSlots();
+  }
   // Suggestions around the time the rider asked for first, then other days only where the weather is clearly better.
   function suggest() {
     const cands = st.cands || [], [a, b] = PARTS[st.wantPart], mid = (a + Math.min(b, 17)) / 2;
@@ -1007,6 +1138,7 @@ legend { padding: 0; }
     st.slots = [...near, ...other];
     st.nearCount = near.length;
     st.slotIdx = null;
+    keepWanted();
   }
   function weatherText(s) {
     const a = Math.round(s.tMin), b = Math.round(s.tMax);
@@ -1087,7 +1219,8 @@ legend { padding: 0; }
     if (near.length) {
       fs.hidden = false;
       tiles.innerHTML = near.map((s, i) => `<label class="tile"><input type="radio" name="slot" value="${i}"${i === st.slotIdx ? " checked" : ""} aria-label="${day(s.t)}, ${clock(s.t)}: ${weatherText(s)}. ${windText(s)}">` +
-        `<span>${s.best ? '<em class="best">Best</em>' : ""}<b>${clock(s.t)}</b>${wxIcon(s)}<small>${Math.round(s.tMax)}° · ${rainShort(s)}</small><small>${smallArrow(s)} ${Math.round(s.ws)} km/h</small></span></label>`).join("");
+        `<span>${s.best ? '<em class="best">Best</em>' : ""}<b>${clock(s.t)}</b>${wxIcon(s)}<small>${Math.round(s.tMax)}° · ${rainShort(s)}</small><small>${smallArrow(s)} ${Math.round(s.ws)} km/h</small>` +
+      `${s.lights || s.ice ? `<small class="warn">${[s.lights && "Lights", s.ice && "Ice"].filter(Boolean).join(" · ")}</small>` : ""}</span></label>`).join("");
     }
     if (other.length) {
       fo.hidden = false;
@@ -1097,10 +1230,11 @@ legend { padding: 0; }
     const s = slot();
     if (s) {
       det.hidden = false;
-      det.innerHTML = `<strong>${day(s.t)}, ${clock(s.t)} start, back about ${clock(addH(s.t, s.rideH))}</strong><span>${weatherText(s)}</span><span class="wind">${windArrow(s)}${windText(s)}</span>`;
+      det.innerHTML = `<strong>${day(s.t)}, ${clock(s.t)} start, back about ${clock(addH(s.t, s.rideH))}</strong><span>${weatherText(s)}</span><span class="wind">${windArrow(s)}${windText(s)}</span>` +
+        warnings(s).map(w => `<span class="warn">${esc(w)}</span>`).join("");
     }
     src.textContent = st.slotsLive
-      ? `Live from Open-Meteo (Met Office, ECMWF and DWD models). Wind is checked against the direction you ride each hour; switch the map to Wind to see it. Ride time includes a 30 minute coffee stop at ${st.pace} km/h.`
+      ? `Live from Open-Meteo (Met Office, ECMWF and DWD models). Wind is checked against the direction you ride each hour; switch the map to Wind to see it. ${stopH() ? `Ride time includes a 30 minute coffee stop at ${st.pace} km/h.` : `Ride time at ${st.pace} km/h, with no coffee stop.`}`
       : "The live forecast from Open-Meteo didn't load, so this is a sample forecast.";
   }
   /* ---------- Coffee ---------- */
@@ -1134,13 +1268,23 @@ legend { padding: 0; }
   // Score how good a stop is for riders: a cycle café, somewhere to lock or lean bikes, outside seats, on the route.
   function cyclistPerks(c) {
     const perks = [];
-    if (c.cycleCafe) perks.push("Cycle café");
+    if (c.favourite) perks.push("Riders' favourite");
+    else if (c.cycleCafe) perks.push("Cycle café");
     if (c.parking) perks.push("Bike parking");
     if (c.outdoor) perks.push("Outside seating");
     if (c.off < 150) perks.push("On the route");
     return perks;
   }
-  const cyclistScore = c => (c.cycleCafe ? 3 : 0) + (c.parking ? 2 : 0) + (c.outdoor ? 1 : 0) + (c.off < 150 ? 1.5 : 0);
+  const cyclistScore = c => (c.favourite ? 4 : c.cycleCafe ? 3 : 0) + (c.parking ? 2 : 0) + (c.outdoor ? 1 : 0) + (c.off < 150 ? 1.5 : 0);
+  // Riders' favourites in the test area that OpenStreetMap doesn't tag as cycle cafés. Hand-picked for the prototype:
+  // a café counts if its name matches and it's within 3 km of the spot.
+  const FAVOURITES = [
+    { name: /ryka/i, ll: [51.2530, -0.3230], note: "Riders' favourite at Burford Bridge" },
+    { name: /box hill/i, ll: [51.2508, -0.3116], note: "Riders' stop at the top of Box Hill" },
+    { name: /peaslake village stores/i, ll: [51.1930, -0.4450], note: "Riders' favourite in the Surrey Hills" },
+    { name: /look mum no hands/i, ll: [51.5250, -0.0980], note: "London cycle café" },
+  ];
+  const favourite = c => FAVOURITES.find(f => f.name.test(c.name) && c.ll[0] != null && dist(f.ll, c.ll) < 3000);
   function sampleCafes(r) {
     const half = r.line.total / 2;
     return [["Riverside café", 0, true, true], ["Hilltop bakery", 2000, false, true], ["Village tearoom", -3000, true, false]].map(([name, m, parking, outdoor]) => {
@@ -1153,7 +1297,7 @@ legend { padding: 0; }
   async function nominatimCafes(c, radius) {
     const dLat = radius / 111320, dLon = dLat / Math.cos(rad(c[0]));
     const box = [c[1] - dLon, c[0] + dLat, c[1] + dLon, c[0] - dLat].map(v => v.toFixed(5)).join(",");
-    const j = await getJSON(`https://nominatim.openstreetmap.org/search?format=jsonv2&q=cafe&viewbox=${box}&bounded=1&limit=40&extratags=1&addressdetails=1`, {}, 10000);
+    const j = await nominatim(`https://nominatim.openstreetmap.org/search?format=jsonv2&q=cafe&viewbox=${box}&bounded=1&limit=40&extratags=1&addressdetails=1`, {}, 10000);
     if (!Array.isArray(j)) throw new Error("No cafés");
     return { elements: j.filter(x => x.name && x.category === "amenity" && x.type === "cafe").map(x => ({
       lat: Number(x.lat), lon: Number(x.lon),
@@ -1175,18 +1319,18 @@ legend { padding: 0; }
     try {
       // Overpass first, since it also knows where bike racks are. If it hasn't answered in 5 seconds, ask Nominatim too
       // and take whichever gives cafés first.
-      const viaOverpass = overpass(`[out:json][timeout:20];(nwr${around}[amenity=cafe][name];nwr${around}[shop=bakery][name];nwr${around}[amenity=bicycle_parking];);out center tags 200;`, 15000);
-      let answered = false;
+      let answered = false, usedNominatim = false;
+      const viaOverpass = overpass(`[out:json][timeout:20];(nwr${around}[amenity=cafe][name];nwr${around}[shop=bakery][name];nwr${around}[amenity=bicycle_parking];);out center tags 200;`, 12000, () => usedNominatim);
       viaOverpass.then(() => { answered = true; }, () => {});
       const viaNominatim = new Promise(ok => setTimeout(ok, 5000)).then(() => {
         if (answered) throw new Error("Not needed");
+        usedNominatim = true;
         return nominatimCafes(c, radius);
       });
       const j = await Promise.any([viaOverpass, viaNominatim]);
       const at = e => [e.lat ?? e.center?.lat, e.lon ?? e.center?.lon];
       const racks = j.elements.filter(e => e.tags?.amenity === "bicycle_parking").map(at).filter(p => p[0] != null);
-      const seen = new Set();
-      list = j.elements.filter(e => e.tags?.name && e.tags.amenity !== "bicycle_parking").map(e => {
+      const ranked = j.elements.filter(e => e.tags?.name && e.tags.amenity !== "bicycle_parking").map(e => {
         const t = e.tags, ll = at(e);
         const addr = [t["addr:street"] && [t["addr:housenumber"], t["addr:street"]].filter(Boolean).join(" "), t["addr:postcode"] || t["addr:city"]].filter(Boolean).join(", ");
         return {
@@ -1197,10 +1341,19 @@ legend { padding: 0; }
         };
       }).filter(x => x.ll[0] != null).map(x => {
         const n = nearest(r.line, x.ll), c = { ...x, along: n.d, off: n.off };
+        const fav = favourite(c);
+        if (fav) Object.assign(c, { favourite: fav.note, cycleCafe: true });
         // In km: distance from halfway and detour count against it, cyclist perks count for it.
         c.score = Math.abs(n.d - half) / 1000 + n.off / 250 - cyclistScore(c) * 1.2;
         return c;
-      }).sort((a, b) => a.score - b.score).filter(x => !seen.has(x.name) && seen.add(x.name)).slice(0, 5);
+      })
+        // More than 800 m off the route is too far to detour for coffee, unless it's a cycle café worth the trip.
+        .filter(x => x.off <= 800 || x.cycleCafe)
+        .sort((a, b) => a.score - b.score);
+      // One entry per place: the same name, or two listings within 100 m of each other (like a café and its kiosk).
+      list = [];
+      for (const x of ranked) if (!list.some(k => k.name === x.name || dist(k.ll, x.ll) < 100)) list.push(x);
+      list = list.slice(0, 5);
       st.cafesLive = true;
     } catch { list = sampleCafes(r); st.cafesLive = false; }
     if (gen !== st.gen.coffee) return;
@@ -1217,8 +1370,10 @@ legend { padding: 0; }
     }
   }
   function cafeMeta(c) {
-    const s = slot(), bits = [`${km(c.along)} in`, c.off < 75 ? "on the route" : `${Math.round(c.off / 10) * 10} m off the route`];
-    if (s) bits.push(`arrive about ${clock(addH(s.t, c.along / 1000 / st.pace))}`);
+    const there = c.off < 75 ? 0 : c.off, s = slot();
+    const bits = [`${km(c.along)} in`, !there ? "on the route" : `${Math.round(there / 10) * 10} m off the route, about ${Math.max(1, Math.round(2 * there / 1000 / st.pace * 60))} min there and back`];
+    if (s) bits.push(`arrive about ${clock(addH(s.t, (c.along + there) / 1000 / st.pace))}`);   // the detour counts too
+    if (c.favourite) bits.push(c.favourite);
     return bits.join(" · ");
   }
   const stars = n => "★".repeat(Math.round(n)) + "☆".repeat(5 - Math.round(n));
@@ -1247,7 +1402,38 @@ legend { padding: 0; }
     }).join("") +
       `<label class="choice"><input type="radio" name="cafe" value="-1"${st.cafeIdx === -1 ? " checked" : ""}><span>No stop this time</span></label>`);
     src.textContent = !st.cafesLive ? "Café search didn't answer, so these are sample stops."
-      : "Cafés, bike parking and seating from OpenStreetMap" + (st.googleLive ? "; ratings and reviews from Google Maps." : "; reviews on Google Maps.") + " Check opening times before you go.";
+      : "Cafés, bike parking and seating from OpenStreetMap; riders' favourites picked by hand for this test" + (st.googleLive ? "; ratings and reviews from Google Maps." : "; reviews on Google Maps.") + " Check opening times before you go.";
+  }
+
+  /* ---------- The 5 minute test ---------- */
+  // The clock starts at the rider's first point (not the sample) and stops at the first useful thing they get out:
+  // a GPX, the plan sent, or the vote sent. Each finished run is kept for this browser session, under About.
+  const secsText = ms => { const s = Math.max(1, Math.round(ms / 1000)); return `${s >= 60 ? `${Math.floor(s / 60)} min ` : ""}${s % 60} s`; };
+  const testLog = () => { try { return JSON.parse(sessionStorage.getItem("amwayfinder.tests") || "[]"); } catch { return []; } };
+  function usefulOutput(what) {
+    if (!st.t0 || st.tOut) return;
+    st.tOut = Date.now();
+    const run = { at: new Date(st.t0).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }), what,
+      toPlan: st.tPlan ? Math.round((st.tPlan - st.t0) / 1000) : null, toOutput: Math.round((st.tOut - st.t0) / 1000),
+      km: shown() ? Math.round(shown().line.total / 1000) : null, points: st.points.length };
+    try { sessionStorage.setItem("amwayfinder.tests", JSON.stringify([...testLog(), run])); } catch { /* private mode */ }
+    console.info("AMWAYFINDER test run", run);
+    renderTimer();
+  }
+  function renderTimer() {
+    const timer = $("[data-timer]", root);
+    timer.hidden = !st.plan;
+    if (st.timerOff) { timer.innerHTML = "<strong>Timer off for the sample</strong><span>Clear the route and tap your own points to time a plan.</span>"; return; }
+    if (!st.t0 || !st.tPlan) { timer.hidden = true; return; }
+    if (!st.tOut) { timer.innerHTML = `<strong>Plan ready in ${secsText(st.tPlan - st.t0)}</strong><span>The clock stops when you download the GPX, send the plan or send the vote.</span>`; return; }
+    const ms = st.tOut - st.t0;
+    timer.innerHTML = `<strong>Done in ${secsText(ms)}</strong><span>From your first point to ${st.tOut === st.tPlan ? "a plan" : "something to ride or send"} (plan ready in ${secsText(st.tPlan - st.t0)}). ${ms <= 300000 ? "Under the 5 minute aim." : "Over the 5 minute aim. What slowed you down?"}</span>`;
+  }
+  function renderLog() {
+    const box = $("[data-testlog]"), runs = testLog();
+    box.innerHTML = runs.length
+      ? `<ol>${runs.map(r => `<li>${esc(r.at)}: plan in ${r.toPlan ?? "?"} s, ${esc(r.what.toLowerCase())} at ${r.toOutput} s (${r.points} points, ${r.km ?? "?"} km)</li>`).join("")}</ol><button type="button" class="text-button" data-clearlog>Clear the log</button>`
+      : "<p>No timed runs yet in this browser session. A run is logged when someone downloads, sends the plan or sends the vote.</p>";
   }
 
   /* ---------- Plan ---------- */
@@ -1269,14 +1455,14 @@ legend { padding: 0; }
         const wps = [...r.waypoints];
         wps.splice(k + 1, 0, c.ll);
         const nr = await osrm(wps);
-        try { await surfaceFor([nr]); } catch { nr.surface = r.surface; }
+        try { await surfaceFor([nr]); nameWorst([nr]); } catch { nr.surface = r.surface; }
         plan = { ...nr, name: r.name, cafe: c, rerouted: true, base: r.id };
       } catch { /* keep the route as it was */ }
     }
     if (gen !== st.gen.plan) return;
     if (plan.cafe) plan.cafeAlong = nearest(plan.line, plan.cafe.ll).d;
     st.plan = plan;
-    if (!st.tDone) st.tDone = Date.now();
+    if (st.t0 && !st.tPlan) st.tPlan = Date.now();
     status(scr, "");
     renderPlan();
     drawVisible();
@@ -1301,7 +1487,8 @@ legend { padding: 0; }
       cross: p.cross == null ? null : crossText(p.cross),
       weather: weatherText(s),
       wind: windText(s).replace(/^Wind /, ""),
-      cafe: p.cafe ? `${p.cafe.name}, ${km(p.cafeAlong)} in, about ${clock(addH(s.t, p.cafeAlong / 1000 / st.pace))}` : "No stop"
+      cafe: p.cafe ? `${p.cafe.name}, ${km(p.cafeAlong)} in, about ${clock(addH(s.t, p.cafeAlong / 1000 / st.pace))}` : "No stop",
+      heads: warnings(s).join(". ")
     };
   }
   function renderPlan() {
@@ -1313,16 +1500,12 @@ legend { padding: 0; }
     actions.hidden = false;
     const f = planFacts();
     const rows = [["Ride", f.name], ["When", `${f.when}, back about ${f.back}`], ["Distance", f.distance], ["Surface", f.surface],
-      ["Turns", f.cross], ["Weather", f.weather], ["Wind", f.wind], ["Coffee stop", f.cafe]].filter(r => r[1]);
+      ["Turns", f.cross], ["Weather", f.weather], ["Wind", f.wind], ["Heads up", f.heads], ["Coffee stop", f.cafe]].filter(r => r[1]);
     dl.replaceChildren(...rows.map(([k, v]) => {
       const d = document.createElement("div"), dt = document.createElement("dt"), dd = document.createElement("dd");
       dt.textContent = k; dd.textContent = v; d.append(dt, dd); return d;
     }));
-    if (st.t0 && st.tDone) {
-      const secs = Math.max(1, Math.round((st.tDone - st.t0) / 1000));
-      timer.innerHTML = `<strong>Planned in ${secs >= 60 ? `${Math.floor(secs / 60)} min ` : ""}${secs % 60} s</strong><span>From your first point to a plan. ${secs <= 300 ? "Under the 5 minute aim." : "Over the 5 minute aim. What slowed you down?"}</span>`;
-      timer.hidden = false;
-    } else timer.hidden = true;
+    renderTimer();
     const notes = [];
     if (st.plan.rerouted) notes.push("The route now goes past your coffee stop.");
     if (!st.routesLive || !st.surfaceLive || !st.slotsLive || !st.cafesLive) notes.push("Some parts use sample data because a live service didn't answer.");
@@ -1330,7 +1513,16 @@ legend { padding: 0; }
   }
   function gpx() {
     const p = st.plan, name = esc(planName());
-    const pts = p.line.coords.map(c => `<trkpt lat="${c[0].toFixed(6)}" lon="${c[1].toFixed(6)}"></trkpt>`).join("\n");
+    // Heights from BRouter on every trackpoint, so Garmin's climb pages use them instead of guessing again.
+    const el = p.elev || [];
+    let k = 0;
+    const eleAt = d => {
+      if (el.length < 2) return null;
+      while (k < el.length - 2 && el[k + 1].d < d) k++;
+      const a = el[k], b = el[k + 1], t = b.d > a.d ? Math.min(1, Math.max(0, (d - a.d) / (b.d - a.d))) : 0;
+      return a.e + (b.e - a.e) * t;
+    };
+    const pts = p.line.coords.map((c, i) => { const e = eleAt(p.line.cum[i]); return `<trkpt lat="${c[0].toFixed(6)}" lon="${c[1].toFixed(6)}">${e == null ? "" : `<ele>${e.toFixed(1)}</ele>`}</trkpt>`; }).join("\n");
     const wpt = p.cafe ? `<wpt lat="${p.cafe.ll[0].toFixed(6)}" lon="${p.cafe.ll[1].toFixed(6)}"><name>${esc(p.cafe.name)}</name><desc>Coffee stop</desc><sym>Restaurant</sym></wpt>\n` : "";
     return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="AMWAYFINDER prototype" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>${name}</name><time>${new Date().toISOString()}</time></metadata>\n${wpt}<trk><name>${name}</name><trkseg>\n${pts}\n</trkseg></trk>\n</gpx>\n`;
   }
@@ -1342,11 +1534,12 @@ legend { padding: 0; }
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
     $("[data-share-status]", root).textContent = `Downloaded ${fileName()}.`;
+    usefulOutput("GPX downloaded");
   }
   function shareText() {
     const f = planFacts();
     return [f.name, `${f.when} start, back about ${f.back}.`, `${f.distance}. ${f.surface}.`,
-      `Coffee: ${f.cafe}.`, `Weather: ${f.weather}. Wind ${f.wind}.`, "", "Planned with AMWAYFINDER. Who's in?"].join("\n");
+      `Coffee: ${f.cafe}.`, `Weather: ${f.weather}. Wind ${f.wind}.`, ...(f.heads ? [`${f.heads}.`] : []), "", "Planned with AMWAYFINDER. Who's in?"].join("\n");
   }
   async function share() {
     const text = shareText(), out = $("[data-share-status]", root);
@@ -1355,12 +1548,14 @@ legend { padding: 0; }
       try {
         await navigator.share(navigator.canShare?.({ files: [file] }) ? { title: planName(), text, files: [file] } : { title: planName(), text });
         out.textContent = "Sent. Your group gets the plan and the route file.";
+        usefulOutput("Plan shared");
         return;
       } catch (e) { if (e.name === "AbortError") return; }
     }
     try {
       await navigator.clipboard.writeText(text);
       out.textContent = "Plan copied. Paste it into your group chat, and attach the GPX.";
+      usefulOutput("Plan copied");
     } catch {
       const box = $("[data-share-text]", root);
       box.value = text; box.hidden = false; box.focus(); box.select();
@@ -1510,6 +1705,7 @@ legend { padding: 0; }
       ? { poll, refs, id, live: true, votes: [{ name: poll.by || "Organiser", answers: mine, you: true }] }
       : { poll, refs, live: false, votes: [{ name: "you", answers: mine, you: true }, ...exampleVotes(poll)] };
     renderTally();
+    usefulOutput("Vote sent");
     if (id) watchVotes(id, votes => { if (st.vote?.id === id) { st.vote.votes = votes; renderTally(); } });
     const who = poll.by ? `${poll.by} is` : "I'm";
     await sendText(poll.title, `${who} planning a ride: ${poll.title}, about ${poll.km} km. Vote on the day, route and coffee stop:\n${link}`, out,
@@ -1621,6 +1817,13 @@ legend { padding: 0; }
       if (!screenBy("voter").hidden) return;
       addPoint([ev.latlng.lat, ev.latlng.lng]);
     });
+    $("#map").addEventListener("keydown", ev => {
+      if (ev.key !== "Enter" || ev.target !== $("#map") || !screenBy("voter").hidden) return;
+      ev.preventDefault();
+      const c = map.getCenter();
+      addPoint([c.lat, c.lng]);
+      $("[data-maphint]").textContent = `Point ${st.points.length} added at the centre of the map`;
+    });
   }
   const pinIcon = (role, label) => L.divIcon({ className: "", iconSize: [26, 26], iconAnchor: [13, 13],
     html: `<span class="pin-num" style="background:${role === "start" ? GREEN : role === "finish" ? ORANGE : "#fff"};color:${role === "start" ? "#fff" : GREEN}">${label}</span>` });
@@ -1655,6 +1858,9 @@ legend { padding: 0; }
     } else {
       L.polyline(r.line.coords, { color: GREEN, weight: 6, interactive: false }).addTo(g);
       for (const x of r.surface?.stretches || []) if (x.kind === "rough") L.polyline(part(r.line, x.a, x.b), { color: FLAG, weight: 7, interactive: false }).addTo(g);
+      const w = r.surface?.worst;
+      if (w) L.marker(pointAt(r.line, (w.a + w.b) / 2), { interactive: false, keyboard: false, icon: L.divIcon({ className: "", iconSize: null, iconAnchor: [-10, 12],
+        html: `<span class="flag-label">${km(w.b - w.a)} ${esc(w.label)}</span>` }) }).addTo(g);
     }
     // Small arrows every few km so the direction of the ride is clear.
     const every = Math.max(3000, r.line.total / 12);
@@ -1723,10 +1929,16 @@ legend { padding: 0; }
     if (t.type !== "radio") return;
     const v = Number(t.value);
     if (t.name === "kind") { st.kind = t.value; renderPoints(); schedule(); }
-    else if (t.name === "pace") { st.pace = v; if (route()) run("time"); }
+    else if (t.name === "pace") {
+      st.pace = v;
+      if (slot()) st.wantT = slot().t.getTime();   // keep the start time if it still fits
+      $(".error", screenBy("time")).textContent = "";
+      if (route()) run("time");
+    }
     else if (t.name === "route") { st.routeIdx = v; renderRoutes(); drawVisible(); run("time"); }
     else if (t.name === "slot") {
       st.slotIdx = v; st.wantT = slot()?.t.getTime() ?? null;
+      $(".error", screenBy("time")).textContent = "";
       renderSlots(); renderCafes(); renderPlan(); drawVisible();
     }
     else if (t.name === "day" || t.name === "part") {
@@ -1739,7 +1951,12 @@ legend { padding: 0; }
         drawVisible();
       }
     }
-    else if (t.name === "cafe") { st.cafeIdx = v; renderCafes(); drawVisible(); run("plan"); }
+    else if (t.name === "cafe") {
+      const stopBefore = st.cafeIdx !== -1;
+      st.cafeIdx = v;
+      if (stopBefore !== (v !== -1)) recalcTimes();   // adding or dropping the stop changes the ride by half an hour
+      renderCafes(); drawVisible(); run("plan");
+    }
   });
   root.addEventListener("input", ev => { if (ev.target.matches("[data-name]")) { st.name = ev.target.value; if (st.plan) renderPlan(); } });
   root.addEventListener("submit", ev => {
@@ -1755,10 +1972,15 @@ legend { padding: 0; }
     const a = b.dataset;
     if ("remove" in a) removePoint(Number(a.remove));
     else if ("undo" in a) { st.points.pop(); pointsChanged(); }
-    else if ("clear" in a) { st.points = []; pointsChanged(); }
+    else if ("clear" in a) {
+      st.points = [];
+      Object.assign(st, { t0: null, tPlan: null, tOut: null, timerOff: false });   // a fresh, timed attempt
+      pointsChanged();
+    }
     else if ("sample" in a) {
       st.kind = "loop";
       $('input[name="kind"][value="loop"]', root).checked = true;
+      Object.assign(st, { t0: null, tPlan: null, tOut: null, timerOff: true });   // the sample isn't a timed test
       st.points = [{ ll: [51.4613, -0.3037], name: "Richmond, London" }, { ll: [51.2508, -0.3116], name: "Box Hill, Surrey" }];
       pointsChanged(true);
     }
@@ -1794,7 +2016,7 @@ legend { padding: 0; }
       pointsChanged();
       panelBody.scrollTop = 0;
     }
-    else if ("about" in a) { $("[data-about-box]").hidden = false; $("[data-about-close]").focus(); }
+    else if ("about" in a) { renderLog(); $("[data-about-box]").hidden = false; $("[data-about-close]").focus(); }
     else if ("grip" in a) {
       const cls = root.classList;
       if (cls.contains("tall")) { cls.remove("tall"); cls.add("short"); }
@@ -1806,6 +2028,11 @@ legend { padding: 0; }
   $$("[data-layer]").forEach(b => b.addEventListener("click", () => { st.layer = b.dataset.layer; drawMap(); }));
   const closeAbout = () => { $("[data-about-box]").hidden = true; $("[data-about]", root).focus(); };
   $("[data-about-close]").addEventListener("click", closeAbout);
+  $("[data-testlog]").addEventListener("click", ev => {
+    if (!ev.target.closest("[data-clearlog]")) return;
+    try { sessionStorage.removeItem("amwayfinder.tests"); } catch { /* private mode */ }
+    renderLog();
+  });
   $("[data-about-box]").addEventListener("click", ev => { if (ev.target === ev.currentTarget) closeAbout(); });
   document.addEventListener("keydown", ev => { if (ev.key === "Escape" && !$("[data-about-box]").hidden) closeAbout(); });
   let resizeTimer;
