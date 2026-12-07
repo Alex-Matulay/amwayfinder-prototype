@@ -12,11 +12,16 @@ Then open http://localhost:8787. Phones on the same Wi-Fi can open `http://<your
 
 ## The flow
 
-1. **Where**: search for a place, use your location or tap the map. Loop or one way, and your pace.
-2. **Route**: three routes on real roads for cycling, each with distance, ride time, a surface bar with gravel and off-road stretches flagged, and turns across traffic.
-3. **When**: the rider says roughly when they want to go (a day, defaulting to Saturday, and early, morning, afternoon or any time). They get the best starts around then first, then other days only where the weather is clearly better. Each start shows rain, temperature and the wind: speed, gusts, direction and whether it's a headwind out or a tailwind home on this route.
-4. **Coffee**: cafés and bakeries near halfway, cyclist-friendly ones first (cycle cafés, bike parking within 60 m, outside seating, right on the route). Each has a Google Maps link, and Google ratings and recent reviews when a key is set.
-5. **Plan**: the route is re-made to pass the coffee stop. Download a GPX for Garmin, send the plan as it is, or let your group vote. The plan shows how long planning took, against the 5 minute aim.
+One screen: the map fills the background and the plan builds up in a panel beside it (a sheet you can pull up on a phone).
+
+1. **Where**: tap the map. The first tap is the start, every tap after adds a place to ride through. Drag a pin to move it, or remove it from the list. You can also search for a start and where you ride to, or start from your location. Loop or one way.
+2. **When**: in the same panel, say roughly when you want to go: a day (Saturday by default), early, morning, afternoon or any time, and your pace.
+3. **Route**: it appears as soon as there are two points. With two points you get three routes to compare; with more, the one route through them in order. Each shows distance, climb, ride time, a height profile, the surface (gravel and off-road in orange on the map) and turns across traffic.
+4. **Best times**: start times around when you said, as tiles with weather and wind, the best one picked for you. Other days only show if the weather is clearly better. Switch the map from Surface to Wind to see where you'd have a headwind, crosswind or tailwind, for the hour you'd be on each stretch.
+5. **Coffee**: cafés near halfway, cyclist-friendly ones first, on the map and in the panel. The route is re-made to pass the one you pick.
+6. **Plan**: a summary, a GPX for Garmin, the plan to send as it is, or a group vote. It shows how long planning took from your first point, against the 5 minute aim.
+
+Every part updates by itself when you move a pin or change the time. "About" in the panel has the three things to try and what riders told us.
 
 ## Group vote
 
@@ -62,7 +67,7 @@ localStorage.setItem("amwayfinder.voteApi", "https://amwayfinder-votes.<your-acc
 |---|---|---|
 | Weather and wind | Open-Meteo, blending national models such as the Met Office, ECMWF and DWD ICON. Hourly wind speed, gusts and direction at 10 m | Sample forecast, labelled on screen |
 | Routes | OSRM bike profile run by FOSSGIS, routing.openstreetmap.de | Sketched routes, labelled as not real roads |
-| Road surface | OpenStreetMap surface tags, read along each route by BRouter (brouter.de); the Overpass API as a backup | Sample data, labelled on screen |
+| Road surface and climb | OpenStreetMap surface tags and heights, read along each route by BRouter (brouter.de); the Overpass API as a backup for surface | Sample data, labelled on screen |
 | Cafés, bike parking | OpenStreetMap via the Overpass API and its mirrors; Nominatim if Overpass hasn't answered in 5 seconds (no bike parking then) | Sample stops, labelled on screen |
 | Café ratings and reviews | Google Maps (Places API New) | A Google Maps link only |
 | Place search | Nominatim (OpenStreetMap) | Tap the map instead |

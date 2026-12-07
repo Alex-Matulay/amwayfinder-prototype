@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Plan a longer ride in one go | AMWAYFINDER</title>
-<meta name="description" content="AMWAYFINDER prototype: route on real roads, road surface, best time from the wind and weather, a coffee stop near halfway, a GPX for your Garmin and a plan to send your group.">
+<meta name="description" content="AMWAYFINDER prototype: tap the map to plan a ride on real roads, see the road surface, the best time from the wind and weather, a coffee stop near halfway, a GPX for your Garmin and a vote for your group.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" crossorigin="anonymous">
@@ -27,380 +27,374 @@
   --r-ctl: 10px;
   --surface: color-mix(in srgb, var(--brand) 6%, var(--paper));
   --field: color-mix(in srgb, var(--ink) 45%, var(--paper));
+  --shadow: 0 12px 32px -12px rgba(20,38,30,.35), 0 0 0 1px rgba(31,77,58,.08);
   color-scheme: light;
 }
-
 * { box-sizing: border-box; }
-img, svg { max-width: 100%; }
-html { background: var(--paper); }
-body {
-  background: var(--paper); color: var(--ink); margin: 0;
-  font-family: var(--body); font-size: 17px; line-height: 1.6;
-  -webkit-text-size-adjust: 100%; font-synthesis: none;
-}
-:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 4px; }
-h1, h2, h3 { color: var(--ink); font-family: var(--display); font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; margin: 0; text-wrap: balance; }
-p, blockquote { margin: 0; max-width: 64ch; }
+html, body { height: 100%; }
+body { background: var(--paper); color: var(--ink); margin: 0; font-family: var(--body); font-size: 16px; line-height: 1.5;
+  -webkit-text-size-adjust: 100%; font-synthesis: none; overflow: hidden; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; border-radius: 4px; }
+h1, h2, h3, h4 { color: var(--ink); font-family: var(--display); font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; margin: 0; }
+p { margin: 0; }
 ul, ol { margin: 0; padding: 0; }
-figure { margin: 0; }
 button { font: inherit; color: inherit; cursor: pointer; }
-button:disabled { cursor: default; }
+button:disabled { cursor: default; opacity: .5; }
 [hidden] { display: none !important; }
+fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+legend { padding: 0; }
 
-/* Page around the prototype */
-.page { max-width: 1120px; margin: auto; padding: 0 16px 48px; display: grid; gap: 48px; overflow-wrap: anywhere; }
-.page > main { display: grid; gap: 64px; min-width: 0; }
-.l-top, .l-stamp, .l-brand { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
-.l-top { justify-content: space-between; gap: 10px 24px; padding-block: 22px 18px; border-bottom: 1px solid var(--hairline); }
-.mark { width: 32px; height: 32px; display: grid; place-items: center; flex: none; }
-.mark > svg { width: 100%; height: 100%; display: block; }
-.l-wm, .l-week { font: 600 18px/1.2 var(--display); color: var(--ink); }
+/* The one screen: map behind, planning panel in front */
+.app { position: fixed; inset: 0; }
+.bigmap { position: absolute; inset: 0; background: var(--sand); }
+.bigmap:focus { outline: none; }
+.leaflet-container { font-family: var(--body); }
+.panel { position: absolute; z-index: 1000; top: 12px; left: 12px; bottom: 12px; width: 410px; display: flex; flex-direction: column;
+  background: var(--paper); border-radius: 20px; box-shadow: var(--shadow); overflow: hidden; }
+.panel-top { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 16px; background: var(--card); border-bottom: 1px solid var(--hairline); }
+.brand { display: flex; align-items: center; gap: 8px; font: 600 17px/1.1 var(--display); color: var(--ink); margin-right: auto; }
+.mark { width: 26px; height: 26px; flex: none; display: block; }
 .am { font-weight: 800; color: var(--am); }
-.l-date { color: var(--muted); font-size: 15px; }
-.l-hero { display: grid; grid: auto-flow / minmax(0,.95fr) minmax(0,1.05fr); gap: 56px; align-items: center; padding-block: 4px; }
-.l-eyebrow { font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-.l-hero h1 { font-size: clamp(40px,5.4vw,62px); line-height: 1.02; letter-spacing: -.035em; margin-top: 14px; }
-.l-lead { font-size: 19px; line-height: 1.6; margin-top: 18px; max-width: 36ch; }
-.l-points { list-style: none; display: grid; gap: 8px; margin-top: 20px; font-size: 16px; }
-.l-points li { display: flex; gap: 10px; align-items: baseline; }
-.l-points li::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--brand); flex: none; transform: translateY(-1px); }
-.proto-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-top: 24px; }
-.primary { min-height: 46px; padding: 10px 18px; border: 0; border-radius: var(--r-ctl); font-weight: 600; color: var(--on-brand); background: var(--brand); }
-.primary:hover { background: color-mix(in srgb, var(--ink) 14%, var(--brand)); }
-.proto-actions .primary { padding-inline: 26px; }
-.ghost { min-height: 44px; padding: 8px 16px; border: 1px solid var(--muted); border-radius: var(--r-ctl); background: var(--card); color: var(--ink); font-weight: 600; }
-.ghost:hover { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
-.text-button { min-height: 44px; border: 0; background: none; padding: 0; font-size: 15px; text-decoration: underline; text-underline-offset: 3px; color: var(--ink); }
-.list-title { font-size: clamp(28px,3.2vw,38px); margin-bottom: 18px; }
-.tasks, .scope { list-style: none; display: grid; grid: auto-flow / repeat(3,minmax(0,1fr)); gap: 12px; }
-.scope { margin-top: 12px; }
-.tasks li, .scope > div { background: var(--card); border: 1px solid var(--hairline); border-radius: var(--r-card); padding: 18px; display: grid; gap: 8px; align-content: start; }
-.tasks h3, .scope h3 { font-size: 18px; line-height: 1.3; }
-.tasks p, .scope p { color: var(--muted); font-size: 15.5px; }
-.heard { margin-top: 12px; background: var(--sand); border-radius: var(--r-card); padding: 18px; display: grid; gap: 10px; }
-.heard h3 { font-size: 18px; }
-.heard ul { list-style: none; display: grid; gap: 6px; font-size: 15.5px; }
-.heard li span { color: var(--muted); }
+.tag { padding: 3px 9px; background: var(--surface); border-radius: 20px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.icon-btn { min-width: 36px; min-height: 36px; border: 1px solid var(--hairline); border-radius: var(--r-ctl); background: var(--card); padding: 0 10px; font-size: 14px; }
+.panel-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 14px 24px; display: grid; gap: 12px; align-content: start; }
+.grip { display: none; }
 
-/* The phone frame */
-.cc { position: relative; justify-self: center; width: min(100%,430px); height: 700px; border: 6px solid var(--ink);
-  border-radius: 23px; background: var(--paper); display: flex; flex-direction: column; overflow: hidden;
-  font-size: 16px; line-height: 1.5; box-shadow: 0 24px 48px -28px rgba(31,77,58,.45); }
-.cc-strip { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 32px; padding: 5px 12px;
-  background: var(--surface); color: var(--muted); font-size: 13px; border-bottom: 1px solid var(--hairline); }
-.cc-strip i { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--brand); }
-.cc-x, .cc-back { border: 1px solid var(--field); border-radius: var(--r-ctl); background: var(--card); min-height: 44px; padding-inline: 12px; }
-.cc-x { min-height: 32px; margin-left: auto; font-size: 14px; }
-.cc-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 6px 14px; border-bottom: 1px solid var(--hairline); background: var(--card); }
-.cc-brand { display: flex; align-items: center; gap: 8px; min-height: 44px; background: none; border: 0; padding: 0; font: 600 17px/1.15 var(--display); color: var(--ink); }
-.cc-brand .mark { width: 24px; height: 24px; }
-.cc-tag { padding: 4px 10px; background: var(--surface); border-radius: 20px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-.cc-centre { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; }
-.cc-screen { display: grid; gap: 14px; padding: 18px 16px 28px; }
-.cc-screen h2 { font-size: 28px; line-height: 1.12; }
-.cc-screen h2:focus { outline: none; }
-.cc-hero { display: grid; grid: auto-flow / minmax(0,1fr) clamp(108px,10vw,128px); gap: 8px; align-items: center; }
-.cc-lead { margin-top: 7px; font-size: 17px; }
-.picture { aspect-ratio: 1; position: relative; overflow: hidden; border-radius: 12px; }
-.picture > svg { width: 100%; height: 100%; display: block; }
-.cc-back { justify-self: start; }
-.cc-card { min-width: 0; border: 1px solid var(--hairline); border-radius: var(--r-card); background: var(--card); padding: 14px; }
-.field-title { display: block; color: var(--ink); font: 600 19px/1.25 var(--display); padding: 0 4px; }
-fieldset { margin: 0; }
-.choice { display: flex; gap: 10px; align-items: center; min-height: 46px; cursor: pointer; }
-.choice + .choice { border-top: 1px solid var(--hairline); }
-.choice input { width: 18px; height: 18px; accent-color: var(--brand); flex: none; }
-.seg { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.seg label { flex: 1 1 0; min-width: 90px; position: relative; }
+/* Summary at the top of the panel */
+.ride-head { display: grid; gap: 8px; }
+.ride-name { font: 600 22px/1.15 var(--display); color: var(--ink); border: 0; background: none; padding: 2px 0; width: 100%; border-bottom: 1px dashed transparent; }
+.ride-name:hover, .ride-name:focus { border-bottom-color: var(--field); outline: none; }
+.ride-name::placeholder { color: var(--ink); opacity: 1; }
+.stats { font-size: 14px; color: var(--muted); }
+.stats b { color: var(--ink); font-weight: 600; }
+.hint { background: var(--soft); border-radius: var(--r-ctl); padding: 10px 12px; font-size: 14.5px; display: grid; gap: 6px; }
+.hint strong { font: 600 16px/1.3 var(--display); }
+.hint .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+
+/* Cards and controls */
+.card { min-width: 0; border: 1px solid var(--hairline); border-radius: var(--r-card); background: var(--card); padding: 12px; display: grid; gap: 8px; }
+.card-title { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font: 600 17px/1.25 var(--display); color: var(--ink); }
+.card-title small { font: 400 13px/1.3 var(--body); color: var(--muted); }
+.primary { min-height: 44px; padding: 10px 18px; border: 0; border-radius: var(--r-ctl); font-weight: 600; color: var(--on-brand); background: var(--brand); }
+.primary:hover { background: color-mix(in srgb, var(--ink) 14%, var(--brand)); }
+.ghost { min-height: 40px; padding: 6px 14px; border: 1px solid var(--muted); border-radius: var(--r-ctl); background: var(--card); color: var(--ink); font-weight: 600; font-size: 15px; }
+.ghost:hover { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.text-button { min-height: 32px; border: 0; background: none; padding: 0; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; color: var(--ink); }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg label { flex: 1 1 0; min-width: 64px; position: relative; }
 .seg input { position: absolute; opacity: 0; inset: 0; }
-.seg span { display: grid; place-items: center; text-align: center; min-height: 44px; padding: 6px 8px; border: 1px solid var(--field); border-radius: var(--r-ctl); background: var(--card); font-size: 15px; line-height: 1.2; cursor: pointer; }
-.seg span small { display: block; color: var(--muted); font-size: 12px; }
+.seg span { display: grid; place-items: center; text-align: center; min-height: 40px; padding: 4px 6px; border: 1px solid var(--field); border-radius: var(--r-ctl); background: var(--card); font-size: 14px; line-height: 1.2; cursor: pointer; }
+.seg span small { display: block; color: var(--muted); font-size: 11.5px; }
 .seg input:checked + span { background: var(--soft); border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); font-weight: 600; }
 .seg input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: 2px; }
-.search { display: flex; gap: 8px; margin-top: 8px; }
-.search input, .text-field input { flex: 1; width: 100%; min-width: 0; min-height: 44px; padding: 8px 10px; font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--field); border-radius: var(--r-ctl); }
-.place-tools { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 2px; }
-.place-tools .text-button { font-size: 14px; min-height: 36px; }
-.text-field { display: grid; gap: 6px; }
-.with-dot { display: flex; align-items: center; gap: 8px; }
-.with-dot::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--ink); flex: none; }
-.with-dot.finish::before { background: var(--brand); }
+.days { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; }
+.days label { flex: 0 0 auto; min-width: 52px; }
+.search { display: flex; gap: 6px; align-items: center; }
+.search .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--ink); flex: none; }
+.search .dot.fin { background: var(--brand); }
+.search input, .text-field input { flex: 1; width: 100%; min-width: 0; min-height: 40px; padding: 6px 10px; font: inherit; font-size: 15px; color: var(--ink); background: var(--paper); border: 1px solid var(--field); border-radius: var(--r-ctl); }
+.search button { min-height: 40px; }
+.points { list-style: none; display: grid; gap: 2px; font-size: 14.5px; }
+.points li { display: flex; align-items: center; gap: 8px; min-height: 34px; }
+.points li > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.num { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600; background: var(--card); border: 2px solid var(--ink); flex: none; }
+.num.s { background: var(--ink); color: #fff; }
+.num.f { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
+.x { border: 0; background: none; min-width: 32px; min-height: 32px; border-radius: 8px; color: var(--muted); font-size: 18px; line-height: 1; }
+.x:hover { background: var(--sand); color: var(--ink); }
+.tools { display: flex; flex-wrap: wrap; gap: 2px 16px; }
+.text-field { display: grid; gap: 4px; }
 
-/* Option cards for routes, times and cafes */
-.choice.rich { align-items: flex-start; padding-block: 12px; }
-.choice.rich input { margin-top: 4px; }
-.opt { display: grid; gap: 6px; flex: 1; min-width: 0; }
+/* Lists of routes, cafés */
+.choice { display: flex; gap: 10px; align-items: center; min-height: 42px; cursor: pointer; }
+.choice + .choice, .cafe + .cafe, .cafe + .choice { border-top: 1px solid var(--hairline); }
+.choice input { width: 18px; height: 18px; accent-color: var(--brand); flex: none; }
+.choice.rich { align-items: flex-start; padding-block: 10px; }
+.choice.rich input { margin-top: 3px; }
+.opt { display: grid; gap: 5px; flex: 1; min-width: 0; }
 .opt-top { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; }
-.opt-top strong { font: 600 17px/1.3 var(--display); }
-.opt-top span { font-size: 14px; color: var(--muted); }
-.opt-meta { font-size: 14px; color: var(--muted); line-height: 1.45; }
+.opt-top strong { font: 600 16px/1.3 var(--display); }
+.opt-top span { font-size: 13.5px; color: var(--muted); }
+.opt-meta { font-size: 13.5px; color: var(--muted); line-height: 1.45; }
 .bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--hairline); }
 .bar i { display: block; height: 100%; background: var(--ink); }
 .bar i.rough { background: var(--am); }
 .bar i.unknown, .bar i.pending { background: var(--hairline); }
-.chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.chip { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 20px; background: var(--soft); color: var(--ink); white-space: nowrap; }
-.wx { width: 26px; height: 26px; flex: none; margin-top: 1px; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.chip { font-size: 11.5px; font-weight: 600; padding: 1px 8px; border-radius: 20px; background: var(--soft); color: var(--ink); white-space: nowrap; }
+.profile { width: 100%; height: 56px; display: block; }
+
+/* Start times as tiles, like an hourly strip */
+.tiles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(72px, 1fr); gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.tile { position: relative; }
+.tile input { position: absolute; opacity: 0; inset: 0; }
+.tile span { display: grid; justify-items: center; gap: 2px; padding: 8px 4px; border: 1px solid var(--hairline); border-radius: 12px; background: var(--card); font-size: 13px; cursor: pointer; text-align: center; line-height: 1.25; }
+.tile span b { font: 600 15px/1.2 var(--display); }
+.tile span small { color: var(--muted); font-size: 11.5px; }
+.tile input:checked + span { border-color: var(--brand); box-shadow: inset 0 0 0 2px var(--brand); background: var(--surface); }
+.tile input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: 2px; }
+.tile .best { position: absolute; top: -7px; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 600; background: var(--brand); color: var(--on-brand); border-radius: 10px; padding: 0 6px; white-space: nowrap; pointer-events: none; }
+.slot-detail { display: grid; gap: 4px; font-size: 14px; background: var(--sand); border-radius: 12px; padding: 10px 12px; }
+.slot-detail strong { font: 600 15.5px/1.3 var(--display); }
+.wx { width: 26px; height: 26px; flex: none; }
 .wind { display: flex; gap: 6px; align-items: flex-start; color: var(--ink); }
 .wind-arrow { width: 16px; height: 16px; flex: none; margin-top: 2px; }
-.days label { flex: 1 1 22%; min-width: 64px; }
-.cafe + .cafe, .cafe + .choice { border-top: 1px solid var(--hairline); }
-.cafe-extra { display: grid; gap: 6px; padding: 0 0 12px 28px; font-size: 14px; }
+.other-days { display: grid; gap: 4px; }
+.other-days .choice { min-height: 38px; font-size: 14px; }
+
+.cafe-extra { display: grid; gap: 4px; padding: 0 0 10px 28px; font-size: 13.5px; }
 .rating { color: var(--ink); font-weight: 600; }
 .rating span { color: var(--brand); letter-spacing: 1px; }
-.reviews summary { cursor: pointer; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; min-height: 32px; display: flex; align-items: center; }
+.reviews summary { cursor: pointer; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; min-height: 30px; display: flex; align-items: center; }
 .reviews ul { list-style: none; display: grid; gap: 8px; margin-top: 4px; color: var(--muted); }
 .reviews b { color: var(--brand); font-weight: 400; }
-.maps-link { color: var(--ink); font-weight: 600; text-underline-offset: 3px; min-height: 32px; display: inline-flex; align-items: center; }
-.vote { display: grid; gap: 10px; }
-.vote-what { border: 0; padding: 0; }
-.tally { display: grid; gap: 14px; border-top: 1px solid var(--hairline); padding-top: 12px; }
-.tally h4 { margin: 0; font: 600 16px/1.3 var(--display); color: var(--ink); }
-.tally-row { display: grid; grid: auto-flow / minmax(0,1fr) auto; gap: 2px 10px; font-size: 14px; margin-top: 6px; }
+.maps-link { color: var(--ink); font-weight: 600; text-underline-offset: 3px; min-height: 30px; display: inline-flex; align-items: center; }
+
+/* Plan and vote */
+.summary { margin: 0; font-size: 14.5px; }
+.summary > div { padding: 7px 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
+.summary > div + div { border-top: 1px solid var(--hairline); }
+.summary dt { color: var(--muted); }
+.summary dd { min-width: 0; margin: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.timer { background: var(--soft); border-radius: 12px; padding: 8px 12px; display: grid; gap: 0; font-size: 13.5px; }
+.timer strong { font: 600 17px/1.3 var(--display); }
+.plan-actions { display: grid; gap: 8px; }
+.vote { display: grid; gap: 8px; }
+.tally { display: grid; gap: 12px; border-top: 1px solid var(--hairline); padding-top: 10px; }
+.tally h4 { font-size: 15px; }
+.tally-row { display: grid; grid: auto-flow / minmax(0,1fr) auto; gap: 2px 10px; font-size: 13.5px; margin-top: 5px; }
 .tally-row .bar { grid-column: 1 / -1; height: 6px; }
 .tally-row.win { font-weight: 600; }
 .tally-note { font-size: 13px; color: var(--muted); }
-.voter-form { display: grid; gap: 14px; }
-.voter-form fieldset { border: 1px solid var(--hairline); border-radius: var(--r-card); background: var(--card); padding: 14px; }
-.providers { list-style: none; display: grid; gap: 6px; margin-top: 6px; font-size: 14px; color: var(--muted); }
+.voter-form { display: grid; gap: 12px; }
+.voter-form fieldset { border: 1px solid var(--hairline); border-radius: var(--r-card); background: var(--card); padding: 12px; }
+.voter-form legend { font: 600 16px/1.3 var(--display); }
+.card details summary { cursor: pointer; font: 600 15.5px/1.3 var(--display); color: var(--ink); min-height: 34px; display: flex; align-items: center; }
+.card details p, .card details ol, .card details ul { color: var(--muted); font-size: 14px; margin-top: 4px; }
+.card details ol { padding-left: 20px; display: grid; gap: 3px; }
+.providers { list-style: none; display: grid; gap: 5px; }
 .providers b { color: var(--ink); }
+.share-text { width: 100%; min-height: 140px; font: 13.5px/1.5 var(--body); color: var(--ink); background: var(--paper); border: 1px solid var(--field); border-radius: var(--r-ctl); padding: 8px 10px; }
 
-.status { font-size: 14px; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+.status { font-size: 13.5px; color: var(--muted); display: flex; gap: 8px; align-items: center; }
 .status:empty { display: none; }
 .status.busy::before { content: ""; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--hairline); border-top-color: var(--ink); animation: spin .8s linear infinite; flex: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .status.busy::before { animation-duration: 3s; } }
-.error { background: var(--soft); color: var(--ink); padding: 10px 12px; border-radius: var(--r-ctl); font-weight: 600; font-size: 15px; }
+.error { background: var(--soft); color: var(--ink); padding: 8px 12px; border-radius: var(--r-ctl); font-weight: 600; font-size: 14px; }
 .error:empty { display: none; }
-.source { font-size: 13px; color: var(--muted); }
+.source { font-size: 12.5px; color: var(--muted); }
 .source:empty { display: none; }
 
-/* Maps */
-.map { border: 1px solid var(--hairline); border-radius: var(--r-card); overflow: hidden; background: var(--sand); }
-.map .live { height: 270px; background: var(--sand); }
-.map .live:focus { outline: none; }
-.leaflet-container { font-family: var(--body); }
-.map figcaption { font-size: 14px; color: var(--muted); padding: 8px 12px; background: var(--card); border-top: 1px solid var(--hairline); }
-.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--muted); }
-.legend i { display: inline-block; width: 18px; height: 4px; border-radius: 2px; vertical-align: middle; margin-right: 6px; background: var(--ink); }
-.legend i.flag { background: var(--am); }
-.legend i.faded { opacity: .35; }
-.legend i.sq { width: 12px; height: 12px; border-radius: 3px; border: 2px solid var(--ink); background: var(--card); }
-.legend i.sq.on { background: var(--brand); }
+/* Things floating on the map */
+.map-tools { position: absolute; z-index: 1000; top: 12px; right: 12px; display: grid; gap: 8px; justify-items: end; }
+.float { background: var(--card); border-radius: 14px; box-shadow: var(--shadow); }
+.layer { display: flex; padding: 3px; gap: 2px; }
+.layer button { border: 0; background: none; border-radius: 11px; min-height: 34px; padding: 0 12px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.layer button[aria-pressed="true"] { background: var(--soft); color: var(--ink); }
+.windchip { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: 14px; }
+.windchip svg { width: 22px; height: 22px; }
+.windchip b { font: 600 18px/1 var(--display); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.legend { position: absolute; z-index: 1000; left: 436px; bottom: 20px; display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 8px 12px; font-size: 12.5px; color: var(--muted); max-width: calc(100% - 24px); }
+.legend i { display: inline-block; width: 18px; height: 5px; border-radius: 3px; vertical-align: middle; margin-right: 5px; }
+.map-hint { position: absolute; z-index: 999; left: calc(50% + 211px); top: 14px; transform: translateX(-50%); pointer-events: none; padding: 8px 14px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.pin-num { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px #1F4D3A, 0 2px 6px rgba(0,0,0,.3); font: 600 12px/1 var(--body); }
 
-/* Plan */
-.summary { margin: 0; }
-.summary > div { padding: 10px 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
-.summary > div + div { border-top: 1px solid var(--hairline); }
-.summary dt { color: var(--muted); }
-.summary dd { min-width: 0; margin: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
-.timer { background: var(--soft); border-color: transparent; display: grid; gap: 2px; }
-.timer strong { font: 600 22px/1.2 var(--display); }
-.timer span { font-size: 14px; }
-.plan-actions { display: grid; gap: 10px; }
-.cc-card summary { cursor: pointer; font: 600 17px/1.3 var(--display); color: var(--ink); min-height: 40px; display: flex; align-items: center; }
-.cc-card details p, .cc-card details ol { color: var(--muted); font-size: 15px; margin-top: 6px; }
-.cc-card details ol { padding-left: 20px; display: grid; gap: 4px; }
-.share-text { width: 100%; min-height: 150px; margin-top: 8px; font: 14px/1.5 var(--body); color: var(--ink); background: var(--paper); border: 1px solid var(--field); border-radius: var(--r-ctl); padding: 8px 10px; }
+/* About dialog */
+.about { position: absolute; z-index: 2000; inset: 0; background: rgba(20,38,30,.5); display: grid; place-items: center; padding: 16px; }
+.about-box { background: var(--paper); border-radius: 20px; max-width: 760px; width: 100%; max-height: 100%; overflow-y: auto; padding: 22px; display: grid; gap: 16px; box-shadow: var(--shadow); }
+.about-box h2 { font-size: 28px; }
+.about-box h3 { font-size: 17px; }
+.about-grid { display: grid; grid: auto-flow / repeat(3, minmax(0,1fr)); gap: 10px; }
+.about-grid > div { background: var(--card); border: 1px solid var(--hairline); border-radius: var(--r-card); padding: 14px; display: grid; gap: 6px; align-content: start; font-size: 14.5px; color: var(--muted); }
+.about-grid h3 { color: var(--ink); }
+.heard { background: var(--sand); border-radius: var(--r-card); padding: 14px; display: grid; gap: 8px; font-size: 14.5px; }
+.heard ul { list-style: none; display: grid; gap: 5px; }
+.heard li span { color: var(--muted); }
 
-/* Bottom tabs */
-.cc-tabs { display: flex; flex: none; background: var(--card); border-top: 1px solid var(--hairline); padding: 4px 4px max(4px, env(safe-area-inset-bottom)); min-height: 62px; }
-.cc-tab { flex: 1; min-width: 0; display: grid; place-content: center; justify-items: center; gap: 1px; border: 0; background: none; padding: 2px; font-size: 12px; color: var(--muted); }
-.cc-tab i { width: 34px; height: 26px; display: grid; place-content: center; border-radius: 20px; }
-.cc-tab[aria-current="page"] { color: var(--ink); font-weight: 600; }
-.cc-tab[aria-current="page"] i { background: var(--soft); }
-.cc-tab:disabled { opacity: .45; }
-
-.cc-full-on { overflow: hidden; }
-.cc.is-full { position: fixed; z-index: 2000; inset: 0 auto 0 50%; transform: translateX(-50%); width: min(100%,460px);
-  height: 100dvh; border: 0; border-radius: 0; box-shadow: 0 0 0 100vmax rgba(20,38,30,.85); }
-.cc.is-full .cc-strip { padding-top: max(5px, env(safe-area-inset-top)); }
-@media (max-width: 860px) { .l-hero { grid: auto-flow / minmax(0,1fr); gap: 32px; } }
-@media (max-width: 700px) { .tasks, .scope { grid: auto-flow / minmax(0,1fr); } }
-@media (max-width: 560px) {
-  .page { gap: 34px; }
-  .page > main { gap: 48px; }
-  .cc:not(.is-full) { height: 680px; border: 1px solid var(--hairline); border-radius: 14px; }
+/* Phones: map on top, the panel is a sheet you can pull up */
+@media (max-width: 760px) {
+  .panel { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 58dvh; border-radius: 20px 20px 0 0; transition: height .25s ease; }
+  .panel.tall { height: calc(100dvh - 56px); }
+  .panel.short { height: 132px; }
+  .grip { display: block; border: 0; background: var(--card); width: 100%; min-height: 22px; padding: 8px 0 4px; }
+  .grip::before { content: ""; display: block; width: 44px; height: 5px; border-radius: 3px; background: var(--hairline); margin: auto; }
+  .panel-top { padding-top: 0; }
+  .map-tools { top: max(10px, env(safe-area-inset-top)); right: 10px; }
+  .legend { bottom: calc(58dvh + 10px); left: 10px; right: auto; padding: 5px 10px; font-size: 11.5px; gap: 2px 10px; }
+  .app:has(.panel.tall) .legend { display: none; }
+  .app:has(.panel.short) .legend { bottom: 142px; }
+  .map-hint { top: auto; left: 50%; bottom: calc(58dvh + 14px); white-space: normal; width: max-content; max-width: calc(100% - 24px); text-align: center; }
+  .app:has(.panel.tall) .map-hint { display: none; }
+  .about-grid { grid: auto-flow / minmax(0,1fr); }
+  .panel-body { padding-bottom: max(24px, env(safe-area-inset-bottom)); }
 }
+@media (prefers-reduced-motion: reduce) { .panel { transition: none; } }
 </style>
 </head>
 <body>
-<div class="page">
-  <header class="l-top">
-    <span class="l-brand"><span class="mark" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><path d="M25 105 C25 75 95 85 90 55 C85 30 35 40 40 18" fill="none" stroke="#1F4D3A" stroke-width="9" stroke-linecap="round"/><circle cx="25" cy="105" r="9" fill="#1F4D3A"/><circle cx="40" cy="15" r="12" fill="#E8833A"/></svg></span><span class="l-wm"><span class="am">AM</span>WAYFINDER</span></span>
-    <span class="l-stamp"><strong class="l-week">Week 9</strong><span class="l-date">Sunday 6 December 2026</span></span>
-  </header>
-  <main>
-    <section class="l-hero" id="prototype" aria-labelledby="h-page">
-      <div>
-        <p class="l-eyebrow">Week 9 · Build the prototype</p>
-        <h1 id="h-page">Plan a longer ride in one go</h1>
-        <p class="l-lead">Route, road surface, weather, wind and a coffee stop in one plan, ready for your Garmin and your group.</p>
-        <ul class="l-points">
-          <li>Routes on real roads, with gravel and off-road stretches flagged</li>
-          <li>Say roughly when you want to go, and get the best starts around then, with the wind along your route</li>
-          <li>Cyclist-friendly cafés near halfway, with Google Maps reviews</li>
-          <li>Your group votes on the day, route and coffee stop</li>
-          <li>A GPX file for your Garmin</li>
-        </ul>
-        <div class="proto-actions">
-          <button type="button" class="primary" data-try aria-controls="cc">Start full screen</button>
-          <button type="button" class="text-button" data-goals>Three things to try</button>
+<div class="app">
+  <div class="bigmap" id="map" role="application" aria-label="Map. Tap to add a point to your ride." tabindex="0"></div>
+
+  <div class="map-tools">
+    <div class="float layer" role="group" aria-label="What the route shows">
+      <button type="button" data-layer="surface" aria-pressed="true">Surface</button>
+      <button type="button" data-layer="wind" aria-pressed="false">Wind</button>
+    </div>
+    <div class="float windchip" data-windchip hidden></div>
+  </div>
+  <p class="float legend" data-legend hidden></p>
+  <p class="float map-hint" data-maphint>Tap the map to set your start</p>
+
+  <section class="panel" id="cc" aria-label="Plan your ride">
+    <button type="button" class="grip" data-grip aria-label="Make the panel bigger or smaller"></button>
+    <header class="panel-top">
+      <span class="brand"><svg class="mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" aria-hidden="true"><path d="M25 105 C25 75 95 85 90 55 C85 30 35 40 40 18" fill="none" stroke="#1F4D3A" stroke-width="9" stroke-linecap="round"/><circle cx="25" cy="105" r="9" fill="#1F4D3A"/><circle cx="40" cy="15" r="12" fill="#E8833A"/></svg><span><span class="am">AM</span>WAYFINDER</span></span>
+      <span class="tag">Prototype</span>
+      <button type="button" class="icon-btn" data-about aria-haspopup="dialog">About</button>
+    </header>
+    <div class="panel-body">
+
+      <div data-planner>
+        <div class="ride-head">
+          <label class="visually-hidden" for="ride-name" hidden>Ride name</label>
+          <input id="ride-name" class="ride-name" type="text" data-name placeholder="Plan a ride" aria-label="Ride name" autocomplete="off">
+          <p class="stats" data-stats></p>
         </div>
       </div>
-      <section class="cc" id="cc" aria-label="AMWAYFINDER prototype">
-        <div class="cc-strip"><i aria-hidden="true"></i><span>Prototype: live maps and weather, nothing is saved</span><button type="button" class="cc-x" data-exit hidden>Close</button></div>
-        <header class="cc-top">
-          <button type="button" class="cc-brand" data-home aria-label="Back to the start"><span class="mark" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><path d="M25 105 C25 75 95 85 90 55 C85 30 35 40 40 18" fill="none" stroke="#1F4D3A" stroke-width="9" stroke-linecap="round"/><circle cx="25" cy="105" r="9" fill="#1F4D3A"/><circle cx="40" cy="15" r="12" fill="#E8833A"/></svg></span><span><span class="am">AM</span>WAYFINDER</span></button>
-          <span class="cc-tag">Ride plan</span>
-        </header>
-        <div class="cc-centre">
 
-          <section class="cc-screen" data-screen="start" data-tab="Start" data-icon="home">
-            <div class="cc-hero">
-              <div><h2 tabindex="-1">Plan a ride</h2><p class="cc-lead">Choose where you start and where you turn or finish. We'll find the route, the best time and a coffee stop.</p></div>
-              <figure class="picture"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Drawing of a winding road from a start dot up to a coffee cup, with a bike beside it"><rect width="200" height="200" fill="#F9F0E5"/><g stroke="#1F4D3A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M0 168 C40 150 80 158 110 170 C140 158 170 150 200 162 L200 200 L0 200 Z" fill="#FFFFFF"/><path d="M34 176 C40 140 150 150 146 112 C142 78 70 92 80 62"/><path d="M28 176 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0" fill="#1F4D3A"/><path d="M70 22 h36 v20 a13 13 0 0 1 -13 13 h-10 a13 13 0 0 1 -13 -13 z" fill="#E8833A"/><path d="M106 28 c11 0 11 14 0 14"/><path d="M62 60 h52"/><path d="M80 16 c-4 -5 4 -7 0 -12 M94 16 c-4 -5 4 -7 0 -12"/><path d="M120 140 a13 13 0 1 0 26 0 a13 13 0 1 0 -26 0"/><path d="M164 140 a13 13 0 1 0 26 0 a13 13 0 1 0 -26 0"/><path d="M133 140 l16 -22 h20 l8 22 M149 118 l-4 -8 h-6 M169 118 l2 -8 h6 M153 140 l16 -22"/></g></svg></figure>
-            </div>
-            <button type="button" class="primary" data-next>Plan a ride</button>
-            <button type="button" class="ghost" data-sample>Try a sample: Richmond to Box Hill</button>
-            <div class="cc-card timer"><strong>Aim: a plan in about 5 minutes</strong><span>Not the usual 30. The clock starts when you tap Plan a ride.</span></div>
-          </section>
+      <div class="hint" data-intro>
+        <strong>Tap the map where you'd like to ride</strong>
+        <span>Your first tap is the start. Every tap after adds a place to ride through. Or search below.</span>
+        <div class="row"><button type="button" class="ghost" data-sample>Try a sample: Richmond to Box Hill</button></div>
+      </div>
 
-          <section class="cc-screen" data-screen="where" data-tab="Where" data-icon="pin" hidden>
-            <button type="button" class="cc-back" data-back>‹ Back</button>
-            <div><h2 tabindex="-1">Where are you riding?</h2><p class="cc-lead">Search for a place or tap the map. Drag a pin to move it.</p></div>
-            <fieldset class="cc-card"><legend class="field-title">Ride type</legend>
-              <div class="seg">
-                <label><input type="radio" name="kind" value="loop" checked><span>Loop back to the start</span></label>
-                <label><input type="radio" name="kind" value="oneway"><span>One way to a finish</span></label>
-              </div>
-            </fieldset>
-            <div class="cc-card">
-              <label class="field-title with-dot" for="q-start">Start</label>
-              <form class="search" data-search="start"><input id="q-start" type="search" autocomplete="off" enterkeyhint="search" placeholder="Town, postcode or café"><button class="ghost">Find</button></form>
-              <div class="place-tools"><button type="button" class="text-button" data-locate>Use my location</button></div>
-            </div>
-            <div class="cc-card">
-              <label class="field-title with-dot finish" for="q-finish" data-finish-label>Turning point</label>
-              <form class="search" data-search="finish"><input id="q-finish" type="search" autocomplete="off" enterkeyhint="search" placeholder="Where you turn for home"><button class="ghost">Find</button></form>
-              <div class="place-tools"><button type="button" class="text-button" data-clear>Clear both pins</button></div>
-            </div>
-            <figure class="map" data-map="pick"></figure>
-            <fieldset class="cc-card"><legend class="field-title">Your pace</legend>
-              <div class="seg">
-                <label><input type="radio" name="pace" value="16"><span>Social<small>16 km/h</small></span></label>
-                <label><input type="radio" name="pace" value="20" checked><span>Steady<small>20 km/h</small></span></label>
-                <label><input type="radio" name="pace" value="25"><span>Brisk<small>25 km/h</small></span></label>
-              </div>
-            </fieldset>
-            <div class="cc-card text-field"><label class="field-title" for="ride-name">Name this ride (optional)</label><input id="ride-name" type="text" data-name placeholder="Saturday club ride"></div>
-            <p class="error" role="alert"></p>
-            <button type="button" class="primary" data-next>Find routes</button>
-          </section>
-
-          <section class="cc-screen" data-screen="route" data-tab="Route" data-icon="route" hidden>
-            <button type="button" class="cc-back" data-back>‹ Back</button>
-            <div><h2 tabindex="-1">Choose a route</h2><p class="cc-lead">Roads picked for cycling. Gravel and off-road stretches are flagged so there are no surprise flats.</p></div>
-            <figure class="map" data-map="routes"></figure>
-            <p class="legend"><span><i></i>Tarmac</span><span><i class="flag"></i>Gravel or off-road</span><span><i class="faded"></i>Other routes</span></p>
-            <p class="status" aria-live="polite"></p>
-            <fieldset class="cc-card" data-list="route" hidden><legend class="field-title">Routes</legend></fieldset>
-            <p class="source"></p>
-            <p class="error" role="alert"></p>
-            <button type="button" class="primary" data-next>Check the weather</button>
-          </section>
-
-          <section class="cc-screen" data-screen="time" data-tab="When" data-icon="sun" hidden>
-            <button type="button" class="cc-back" data-back>‹ Back</button>
-            <div><h2 tabindex="-1">When would you like to go?</h2><p class="cc-lead">Tell us roughly when. We'll check the rain and the wind along your route around that time first.</p></div>
-            <fieldset class="cc-card"><legend class="field-title">Day</legend><div class="seg days" data-days></div></fieldset>
-            <fieldset class="cc-card"><legend class="field-title">Time of day</legend>
-              <div class="seg">
-                <label><input type="radio" name="part" value="early"><span>Early<small>7 to 9am</small></span></label>
-                <label><input type="radio" name="part" value="morning" checked><span>Morning<small>9am to 12</small></span></label>
-                <label><input type="radio" name="part" value="afternoon"><span>Afternoon<small>12 to 3pm</small></span></label>
-                <label><input type="radio" name="part" value="any"><span>Any time<small>in daylight</small></span></label>
-              </div>
-            </fieldset>
-            <p class="status" aria-live="polite"></p>
-            <fieldset class="cc-card" data-list="slot" hidden><legend class="field-title">Around your time</legend></fieldset>
-            <fieldset class="cc-card" data-list="other" hidden><legend class="field-title">Better weather on other days</legend></fieldset>
-            <p class="source"></p>
-            <p class="error" role="alert"></p>
-            <button type="button" class="primary" data-next>Find a coffee stop</button>
-          </section>
-
-          <section class="cc-screen" data-screen="coffee" data-tab="Coffee" data-icon="cup" hidden>
-            <button type="button" class="cc-back" data-back>‹ Back</button>
-            <div><h2 tabindex="-1">Coffee stop near halfway</h2><p class="cc-lead">Cafés near the middle of your ride, cyclist-friendly ones first: bike parking, outside seats, right on the route.</p></div>
-            <figure class="map" data-map="coffee"></figure>
-            <p class="legend"><span><i class="sq"></i>Café</span><span><i class="sq on"></i>Your pick</span></p>
-            <p class="status" aria-live="polite"></p>
-            <fieldset class="cc-card" data-list="cafe" hidden><legend class="field-title">Coffee stop</legend></fieldset>
-            <p class="source"></p>
-            <p class="error" role="alert"></p>
-            <button type="button" class="primary" data-next>Make my plan</button>
-          </section>
-
-          <section class="cc-screen" data-screen="plan" data-tab="Plan" data-icon="done" hidden>
-            <div><h2 tabindex="-1">Your ride plan is ready</h2><p class="cc-lead">Route, surface, best time and coffee stop in one plan.</p></div>
-            <p class="status" aria-live="polite"></p>
-            <figure class="map" data-map="plan"></figure>
-            <dl class="cc-card summary" data-summary></dl>
-            <div class="cc-card timer" data-timer hidden></div>
-            <div class="plan-actions">
-              <button type="button" class="primary" data-gpx>Download GPX for your Garmin</button>
-              <button type="button" class="ghost" data-vote-open aria-expanded="false" aria-controls="vote-panel">Let your group vote on it</button>
-              <button type="button" class="ghost" data-share>Send the plan as it is</button>
-              <p class="status" data-share-status aria-live="polite"></p>
-              <textarea class="share-text" data-share-text readonly hidden aria-label="Text to paste into your group chat"></textarea>
-            </div>
-            <div class="cc-card vote" id="vote-panel" data-vote hidden>
-              <h3 class="field-title">Group vote</h3>
-              <p class="opt-meta">Your friends get a link and vote in the app. Your picks are listed first.</p>
-              <fieldset class="vote-what"><legend class="opt-meta">What should they vote on?</legend>
-                <label class="choice"><input type="checkbox" name="vq" value="time" checked><span>Day and time</span></label>
-                <label class="choice"><input type="checkbox" name="vq" value="route" checked><span>Route</span></label>
-                <label class="choice"><input type="checkbox" name="vq" value="cafe" checked><span>Coffee stop</span></label>
-                <label class="choice"><input type="checkbox" checked disabled><span>Who's in? (always asked)</span></label>
-              </fieldset>
-              <div class="text-field"><label class="opt-meta" for="vote-name">Your name, so friends know who's asking</label><input id="vote-name" type="text" autocomplete="given-name" maxlength="40"></div>
-              <button type="button" class="primary" data-vote-send>Send the vote to your group</button>
-              <p class="status" data-vote-status aria-live="polite"></p>
-              <div class="tally" data-tally hidden></div>
-            </div>
-            <div class="cc-card"><details><summary>Put it on your Garmin</summary><ol><li>Download the GPX file.</li><li>In Garmin Connect, open Courses and choose Import.</li><li>Sync your device. The coffee stop shows as a point on the course.</li></ol></details></div>
-            <div class="cc-card"><details><summary>Where this plan's data comes from</summary><ul class="providers">
-              <li><b>Weather and wind:</b> Open-Meteo, which blends national weather models such as the Met Office, ECMWF and DWD. Wind speed, gusts and direction at 10 m, hour by hour.</li>
-              <li><b>Routes:</b> OSRM bike routing, run by FOSSGIS on OpenStreetMap roads.</li>
-              <li><b>Road surface:</b> OpenStreetMap tags, read along your route by BRouter, a cycling router (the Overpass API as a backup).</li>
-              <li><b>Cafés and bike parking:</b> OpenStreetMap, through the Overpass API, or Nominatim when Overpass is slow.</li>
-              <li><b>Café ratings and reviews:</b> Google Maps.</li>
-              <li><b>Place search:</b> Nominatim, OpenStreetMap.</li>
-              <li><b>Map:</b> OpenStreetMap, drawn with Leaflet.</li>
-            </ul></details></div>
-            <p class="source"></p>
-            <button type="button" class="text-button" data-again>Plan another ride</button>
-          </section>
-
-          <section class="cc-screen" data-screen="voter" hidden>
-            <div><p class="l-eyebrow">You're invited</p><h2 tabindex="-1" data-voter-title>Vote on the ride</h2><p class="cc-lead" data-voter-lead></p></div>
-            <form class="voter-form" data-voter-form></form>
-            <div class="tally" data-voter-tally hidden></div>
-          </section>
-
+      <section class="card" data-screen="where" aria-label="Where">
+        <div class="seg" role="radiogroup" aria-label="Ride type">
+          <label><input type="radio" name="kind" value="loop" checked><span>Loop back to the start</span></label>
+          <label><input type="radio" name="kind" value="oneway"><span>One way to a finish</span></label>
         </div>
-        <nav class="cc-tabs" aria-label="Prototype screens"></nav>
+        <form class="search" data-search="start"><span class="dot" aria-hidden="true"></span><input id="q-start" type="search" autocomplete="off" enterkeyhint="search" placeholder="Start: town, postcode or café" aria-label="Start"><button class="ghost">Find</button></form>
+        <form class="search" data-search="finish"><span class="dot fin" aria-hidden="true"></span><input id="q-finish" type="search" autocomplete="off" enterkeyhint="search" placeholder="Ride to: where you turn for home" aria-label="Ride to"><button class="ghost">Find</button></form>
+        <ol class="points" data-points></ol>
+        <div class="tools">
+          <button type="button" class="text-button" data-locate>Start from my location</button>
+          <button type="button" class="text-button" data-undo hidden>Undo last point</button>
+          <button type="button" class="text-button" data-clear hidden>Clear the route</button>
+        </div>
+        <p class="error" role="alert"></p>
       </section>
-    </section>
 
-    <section aria-labelledby="h-tasks">
-      <h2 class="list-title" id="h-tasks" tabindex="-1">Three things to try</h2>
-      <ol class="tasks">
-        <li><h3>Plan a ride to a coffee stop</h3><p>Can they get from start to a finished plan in under 5 minutes? The plan shows how long it took.</p></li>
-        <li><h3>Choose a route without dirt stretches</h3><p>Are the surface bar and the flags clear enough to choose a route by?</p></li>
-        <li><h3>Let your group vote on it</h3><p>Do they send the vote, and would they trust the winning choices? Does a friend vote from the link without help?</p></li>
-      </ol>
+      <section class="card" data-screen="when" aria-labelledby="h-when">
+        <h2 class="card-title" id="h-when">When would you like to go?</h2>
+        <div class="seg days" data-days role="radiogroup" aria-label="Day"></div>
+        <div class="seg" role="radiogroup" aria-label="Time of day">
+          <label><input type="radio" name="part" value="early"><span>Early<small>7 to 9am</small></span></label>
+          <label><input type="radio" name="part" value="morning" checked><span>Morning<small>9 to 12</small></span></label>
+          <label><input type="radio" name="part" value="afternoon"><span>Afternoon<small>12 to 3pm</small></span></label>
+          <label><input type="radio" name="part" value="any"><span>Any<small>daylight</small></span></label>
+        </div>
+        <div class="seg" role="radiogroup" aria-label="Your pace">
+          <label><input type="radio" name="pace" value="16"><span>Social<small>16 km/h</small></span></label>
+          <label><input type="radio" name="pace" value="20" checked><span>Steady<small>20 km/h</small></span></label>
+          <label><input type="radio" name="pace" value="25"><span>Brisk<small>25 km/h</small></span></label>
+        </div>
+      </section>
+
+      <section class="card" data-screen="route" aria-labelledby="h-route" hidden>
+        <h2 class="card-title" id="h-route">Route <small data-route-note></small></h2>
+        <p class="status" aria-live="polite"></p>
+        <fieldset data-list="route" hidden><legend hidden>Routes</legend></fieldset>
+        <div data-profile></div>
+        <p class="source"></p>
+        <p class="error" role="alert"></p>
+      </section>
+
+      <section class="card" data-screen="time" aria-labelledby="h-time" hidden>
+        <h2 class="card-title" id="h-time">Best times to go <small data-time-note></small></h2>
+        <p class="status" aria-live="polite"></p>
+        <fieldset data-list="slot" hidden><legend hidden>Start times around your time</legend><div class="tiles" data-tiles></div></fieldset>
+        <div class="slot-detail" data-slot-detail hidden></div>
+        <fieldset class="other-days" data-list="other" hidden><legend class="opt-meta">Better weather on other days</legend></fieldset>
+        <p class="source"></p>
+        <p class="error" role="alert"></p>
+      </section>
+
+      <section class="card" data-screen="coffee" aria-labelledby="h-coffee" hidden>
+        <h2 class="card-title" id="h-coffee">Coffee stop near halfway</h2>
+        <p class="opt-meta">Cyclist-friendly first: bike parking, outside seats, right on the route.</p>
+        <p class="status" aria-live="polite"></p>
+        <fieldset data-list="cafe" hidden><legend hidden>Coffee stop</legend></fieldset>
+        <p class="source"></p>
+        <p class="error" role="alert"></p>
+      </section>
+
+      <section class="card" data-screen="plan" aria-labelledby="h-plan" hidden>
+        <h2 class="card-title" id="h-plan">Your ride plan</h2>
+        <p class="status" aria-live="polite"></p>
+        <dl class="summary" data-summary></dl>
+        <div class="timer" data-timer hidden></div>
+        <div class="plan-actions">
+          <button type="button" class="primary" data-gpx>Download GPX for your Garmin</button>
+          <button type="button" class="ghost" data-vote-open aria-expanded="false" aria-controls="vote-panel">Let your group vote on it</button>
+          <button type="button" class="ghost" data-share>Send the plan as it is</button>
+          <p class="status" data-share-status aria-live="polite"></p>
+          <textarea class="share-text" data-share-text readonly hidden aria-label="Text to paste into your group chat"></textarea>
+        </div>
+        <div class="vote" id="vote-panel" data-vote hidden>
+          <h3 class="card-title">Group vote</h3>
+          <p class="opt-meta">Your friends get a link and vote in the app. Your picks are listed first.</p>
+          <fieldset><legend class="opt-meta">What should they vote on?</legend>
+            <label class="choice"><input type="checkbox" name="vq" value="time" checked><span>Day and time</span></label>
+            <label class="choice"><input type="checkbox" name="vq" value="route" checked><span>Route</span></label>
+            <label class="choice"><input type="checkbox" name="vq" value="cafe" checked><span>Coffee stop</span></label>
+            <label class="choice"><input type="checkbox" checked disabled><span>Who's in? (always asked)</span></label>
+          </fieldset>
+          <div class="text-field"><label class="opt-meta" for="vote-name">Your name, so friends know who's asking</label><input id="vote-name" type="text" autocomplete="given-name" maxlength="40"></div>
+          <button type="button" class="primary" data-vote-send>Send the vote to your group</button>
+          <p class="status" data-vote-status aria-live="polite"></p>
+          <div class="tally" data-tally hidden></div>
+        </div>
+        <details><summary>Put it on your Garmin</summary><ol><li>Download the GPX file.</li><li>In Garmin Connect, open Courses and choose Import.</li><li>Sync your device. The coffee stop shows as a point on the course.</li></ol></details>
+        <p class="source"></p>
+        <button type="button" class="text-button" data-again>Plan another ride</button>
+      </section>
+
+      <div class="card"><details><summary>Where the data comes from</summary><ul class="providers">
+        <li><b>Weather and wind:</b> Open-Meteo, which blends national weather models such as the Met Office, ECMWF and DWD. Wind speed, gusts and direction at 10 m, hour by hour.</li>
+        <li><b>Routes:</b> OSRM bike routing, run by FOSSGIS on OpenStreetMap roads.</li>
+        <li><b>Road surface and climb:</b> OpenStreetMap tags and heights, read along your route by BRouter, a cycling router (the Overpass API as a backup for surface).</li>
+        <li><b>Cafés and bike parking:</b> OpenStreetMap, through the Overpass API, or Nominatim when Overpass is slow.</li>
+        <li><b>Café ratings and reviews:</b> Google Maps.</li>
+        <li><b>Place search:</b> Nominatim, OpenStreetMap.</li>
+        <li><b>Map:</b> OpenStreetMap, drawn with Leaflet.</li>
+      </ul></details></div>
+
+      <section data-screen="voter" hidden>
+        <p class="tag" style="justify-self:start">You're invited</p>
+        <h2 tabindex="-1" data-voter-title style="font-size:24px;margin-top:8px">Vote on the ride</h2>
+        <p class="opt-meta" data-voter-lead style="margin:6px 0 12px"></p>
+        <form class="voter-form" data-voter-form></form>
+        <div class="tally" data-voter-tally hidden></div>
+      </section>
+
+    </div>
+  </section>
+
+  <div class="about" data-about-box role="dialog" aria-modal="true" aria-labelledby="h-about" hidden>
+    <div class="about-box">
+      <div style="display:flex;justify-content:space-between;gap:12px;align-items:start">
+        <div><p class="tag" style="display:inline-block">Week 9 · Build the prototype</p><h2 id="h-about" style="margin-top:10px">Plan a longer ride in one go</h2></div>
+        <button type="button" class="icon-btn" data-about-close>Close</button>
+      </div>
+      <p>Tap the map where you want to ride. On the same screen you get the route on real roads with the surface, the best times around when you want to go with the wind along your route, a coffee stop near halfway, a GPX for your Garmin and a vote for your group.</p>
+      <h3>Three things to try</h3>
+      <div class="about-grid">
+        <div><h3>Plan a ride to a coffee stop</h3><p>Can they get from an empty map to a finished plan in under 5 minutes? The plan shows how long it took.</p></div>
+        <div><h3>Choose a route without dirt stretches</h3><p>Are the orange stretches and the surface bar clear enough to move a waypoint and avoid them?</p></div>
+        <div><h3>Let your group vote on it</h3><p>Do they send the vote, and would they trust the winning choices? Does a friend vote from the link without help?</p></div>
+      </div>
       <div class="heard">
         <h3>Built from what riders told us</h3>
         <ul>
@@ -408,16 +402,16 @@ fieldset { margin: 0; }
           <li>"the actual road condition &amp; traffic patterns for the time of day" <span>→ best time from the forecast, turns across traffic counted</span></li>
           <li>"Coffee stops as an arbitrary destination are a great thing to work around" <span>→ real cafés near halfway</span></li>
           <li>"had to check google maps during the ride" <span>→ one plan and a GPX, made before you leave</span></li>
-          <li>"Value is in community" <span>→ send the plan to your group</span></li>
+          <li>"Value is in community" <span>→ send the plan to your group, and let them vote</span></li>
         </ul>
       </div>
-      <div class="scope">
-        <div><h3>Where the data comes from</h3><p>Weather and wind: Open-Meteo (Met Office, ECMWF and DWD models). Routes: OSRM by FOSSGIS. Surface: OpenStreetMap via BRouter. Cafés and bike parking: OpenStreetMap via Overpass or Nominatim. Reviews: Google Maps. Place search: Nominatim.</p></div>
-        <div><h3>Works for real</h3><p>The GPX opens in Garmin Connect. The vote link opens a real voting screen for each friend, and with the vote server running, votes sync between phones and the tally is live.</p></div>
-        <div><h3>Left out</h3><p>Sign-in, payment, saved plans and turn-by-turn. Without the vote server, the tally shows example votes. If a live service doesn't answer, the screen says so.</p></div>
+      <div class="about-grid">
+        <div><h3>Works for real</h3><p>Routes, surface, climb, forecast and cafés are live. The GPX opens in Garmin Connect. The vote link opens a real voting screen for each friend.</p></div>
+        <div><h3>Needs a server</h3><p>Votes sync between phones only with the vote server running. Without it, the tally shows example votes.</p></div>
+        <div><h3>Left out</h3><p>Sign-in, payment, saved plans and turn-by-turn. If a live service doesn't answer, the panel says so and uses sample data.</p></div>
       </div>
-    </section>
-  </main>
+    </div>
+  </div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" crossorigin="anonymous"></script>
@@ -524,135 +518,197 @@ fieldset { margin: 0; }
     (la < -34 && la > -48 && lo > 166 && lo < 179) || (la > 24 && la < 46 && lo > 122 && lo < 146);
 
   /* ---------- State ---------- */
+  // One screen: the map is behind everything, the panel holds the plan. Each part of the panel fills in as the
+  // parts before it are ready: points on the map -> routes -> best times -> coffee stop -> plan.
   const root = document.getElementById("cc");
-  const centre = $(".cc-centre", root);
-  const screens = $$(".cc-screen[data-tab]", centre);
-  const screenBy = name => screens.find(s => s.dataset.screen === name);
-  const nav = $(".cc-tabs", root);
-  const exitButton = $("[data-exit]", root);
-  const UI = { area: 0, reached: 0, full: false, opener: null };
+  const panelBody = $(".panel-body", root);
+  const screenBy = name => $(`[data-screen="${name}"]`, root);
   const fresh = () => ({
-    start: null, finish: null, kind: "loop", pace: 20, name: "", fitPick: false,
+    points: [], kind: "loop", pace: 20, name: "",
     routes: null, routesKey: "", routeIdx: null, routesLive: true, surfaceLive: true, crossSide: "right",
-    slots: null, slotsKey: "", slotIdx: null, slotsLive: true, cands: null, nearCount: 0, nearExact: true, wantDay: null, wantPart: "morning",
+    fc: null, fcKey: "",
+    slots: null, slotsKey: "", slotIdx: null, slotsLive: true, cands: null, nearCount: 0, nearExact: true, wantDay: null, wantPart: "morning", wantT: null,
     cafes: null, cafesKey: "", cafeIdx: null, cafesLive: true, googleLive: false, vote: null,
-    plan: null, planKey: "",
+    plan: null, planKey: "", fitKey: "init", layer: "surface",
     t0: null, tDone: null,
     gen: { route: 0, time: 0, coffee: 0, plan: 0 }
   });
   let st = fresh();
   const route = () => st.routes?.[st.routeIdx];
   const slot = () => st.slots?.[st.slotIdx];
-
-  /* ---------- Tabs and screens ---------- */
-  const icons = {
-    home: "M4 11l8-7 8 7v9H4z",
-    pin: "M12 21s-6-5.6-6-11a6 6 0 0 1 12 0c0 5.4-6 11-6 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
-    route: "M6 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 18h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7",
-    sun: "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5",
-    cup: "M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM16 10h1a3 3 0 0 1 0 6h-1M8 3v3M12 3v3",
-    done: "M20 6 9 17l-5-5"
-  };
-  const tabs = screens.map((screen, i) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "cc-tab";
-    b.innerHTML = `<i aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[screen.dataset.icon]}"/></svg></i>`;
-    b.append(document.createTextNode(screen.dataset.tab));
-    b.dataset.area = i;
-    nav.append(b);
-    return b;
-  });
-  function refreshTabs() {
-    tabs.forEach((t, i) => {
-      t.disabled = i > UI.reached;
-      if (i === UI.area) t.setAttribute("aria-current", "page"); else t.removeAttribute("aria-current");
-    });
-  }
-  function touched() { UI.reached = UI.area; refreshTabs(); }
-  const onEnter = { where: renderWhere, route: loadRoutes, time: loadSlots, coffee: loadCafes, plan: loadPlan };
-  function setArea(index, focus = true) {
-    UI.area = index;
-    screens.forEach((s, i) => { s.hidden = i !== index; });
-    centre.scrollTop = 0;
-    refreshTabs();
-    const scr = screens[index];
-    $$(".error", scr).forEach(e => { e.textContent = ""; });
-    onEnter[scr.dataset.screen]?.();
-    requestAnimationFrame(drawVisible);
-    if (focus) $("h2", scr).focus({ preventScroll: true });
-    if (focus && !UI.full && root.getBoundingClientRect().top < 0) root.scrollIntoView({ block: "start" });
-  }
-  const checks = {
-    where() {
-      const fin = st.kind === "loop" ? "turning point" : "finish";
-      if (!st.start) return "Set your start: search, use your location or tap the map.";
-      if (!st.finish) return `Set your ${fin}: search or tap the map.`;
-      const d = dist(st.start.ll, st.finish.ll);
-      if (d < 1500) return `Your start and ${fin} are very close. Move the ${fin} further away.`;
-      if (d > 120000) return `That's more than 120 km apart in a straight line. Try a nearer ${fin} for this prototype.`;
-    },
-    route: () => !st.routes ? "Routes are still loading." : st.routeIdx == null ? "Pick a route to carry on." : null,
-    time: () => !st.slots ? "The forecast is still loading." : st.slotIdx == null ? "Pick a start time from the suggestions." : null,
-    coffee: () => !st.cafes ? "Still looking for cafés." : st.cafeIdx == null ? "Pick a coffee stop, or ride without one." : null
-  };
-  function next() {
-    const scr = screens[UI.area];
-    const msg = checks[scr.dataset.screen]?.();
-    const err = $(".error", scr);
-    if (msg) { if (err) err.textContent = msg; return; }
-    if (UI.area === 0 && !st.t0) st.t0 = Date.now();
-    UI.reached = Math.max(UI.reached, UI.area + 1);
-    setArea(UI.area + 1);
-  }
+  // What the map and summary show: the plan (rerouted past the café) once it's made for this route, else the route.
+  const shown = () => (st.plan && route() && st.plan.base === route().id) ? st.plan : route();
+  const ready = () => st.points.length >= 2;
   function status(scr, text, busy = false) {
     const el = $(".status", scr);
     el.textContent = text || "";
     el.classList.toggle("busy", !!busy && !!text);
   }
 
-  /* ---------- Where ---------- */
-  function renderWhere() {
-    const loop = st.kind === "loop";
-    $("[data-finish-label]", root).textContent = loop ? "Turning point" : "Finish";
-    $("#q-finish").placeholder = loop ? "Where you turn for home" : "Where you finish";
-    $("#q-start").value = st.start?.name || $("#q-start").value;
-    $("#q-finish").value = st.finish?.name || $("#q-finish").value;
-  }
-  function setPoint(which, ll, name, fit = false) {
-    st[which] = { ll, name: name || "Finding the place…" };
-    $(`#q-${which}`).value = st[which].name;
-    if (fit) st.fitPick = true;
-    $(".error", screenBy("where")).textContent = "";
-    touched();
-    drawVisible();
-    if (!name) {
-      const mine = st[which];
-      reverse(ll).then(n => n, () => null).then(n => {
-        if (st[which] !== mine) return;
-        mine.name = n || `Pin at ${ll[0].toFixed(4)}, ${ll[1].toFixed(4)}`;
-        $(`#q-${which}`).value = mine.name;
-      });
-    }
-  }
+  /* ---------- Points on the map ---------- */
   async function reverse(ll) {
     const j = await getJSON(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=16&accept-language=en&lat=${ll[0].toFixed(5)}&lon=${ll[1].toFixed(5)}`, {}, 8000);
     const a = j.address || {};
     const parts = [j.name || a.road || a.hamlet || a.village || a.suburb, a.village || a.town || a.suburb || a.city || a.county];
     return [...new Set(parts.filter(Boolean))].slice(0, 2).join(", ") || null;
   }
+  function nameLater(p) {
+    if (p.name) return;
+    reverse(p.ll).then(n => n, () => null).then(n => {
+      p.name = n || `Pin at ${p.ll[0].toFixed(4)}, ${p.ll[1].toFixed(4)}`;
+      renderPoints();
+    });
+  }
+  function pointsChanged(fit = false) {
+    if (!st.t0 && st.points.length) st.t0 = Date.now();
+    if (fit) st.fitKey = "";
+    $(".error", screenBy("where")).textContent = "";
+    renderPoints();
+    drawVisible();
+    schedule();
+  }
+  function addPoint(ll, name) {
+    const p = { ll, name: name || null };
+    st.points.push(p);
+    nameLater(p);
+    pointsChanged();
+  }
+  function setPointAt(i, ll, name, fit = false) {
+    const p = { ll, name: name || null };
+    if (i >= st.points.length) st.points.push(p); else st.points[i] = p;
+    nameLater(p);
+    pointsChanged(fit);
+  }
+  function removePoint(i) { st.points.splice(i, 1); pointsChanged(); }
+  const pointRole = i => i === 0 ? "start" : (st.kind === "oneway" && i === st.points.length - 1 ? "finish" : "via");
+  function renderPoints() {
+    const loop = st.kind === "loop";
+    $("#q-finish").placeholder = loop ? "Ride to: where you turn for home" : "Finish: town, postcode or café";
+    if (document.activeElement !== $("#q-start")) $("#q-start").value = st.points[0]?.name || "";
+    const last = st.points.length > 1 ? st.points[st.points.length - 1] : null;
+    if (document.activeElement !== $("#q-finish")) $("#q-finish").value = last?.name || "";
+    const list = $("[data-points]", root);
+    list.innerHTML = st.points.length < 2 ? "" : st.points.map((p, i) => {
+      const role = pointRole(i);
+      const badge = role === "start" ? `<span class="num s" aria-hidden="true">S</span>` : role === "finish" ? `<span class="num f" aria-hidden="true">F</span>` : `<span class="num" aria-hidden="true">${i}</span>`;
+      const label = role === "start" ? (loop ? "Start and finish" : "Start") : role === "finish" ? "Finish" : "Ride through";
+      return `<li>${badge}<span><span class="visually-hidden">${label}: </span>${esc(p.name || "Finding the place…")}</span><button type="button" class="x" data-remove="${i}" aria-label="Remove ${esc(p.name || "this point")}">×</button></li>`;
+    }).join("") + (loop ? `<li><span class="num s" aria-hidden="true">S</span><span class="opt-meta">Back to the start</span></li>` : "");
+    $("[data-undo]", root).hidden = !st.points.length;
+    $("[data-clear]", root).hidden = st.points.length < 2;
+    $("#ride-name").placeholder = ready() ? planName() : "Plan a ride";
+    renderStats();
+    hint();
+  }
+  function hint() {
+    const el = $("[data-maphint]");
+    const n = st.points.length;
+    el.textContent = n === 0 ? "Tap the map to set your start"
+      : n === 1 ? (st.kind === "loop" ? "Now tap where you'd like to ride to" : "Now tap your finish")
+      : "Tap to add a place to ride through · drag a pin to move it";
+    el.hidden = !!$('[data-screen="voter"]:not([hidden])', root) || (!desktop() && ready());
+  }
   async function geocode(which, q) {
-    const scr = screenBy("where"), err = $(".error", scr);
+    const err = $(".error", screenBy("where"));
     err.textContent = "";
     try {
       const j = await getJSON(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=en&q=${encodeURIComponent(q)}`, {}, 10000);
       if (!j.length) { err.textContent = `We couldn't find "${q}". Try a town, a postcode or tap the map.`; return; }
       const parts = j[0].display_name.split(",").map(s => s.trim());
-      setPoint(which, [Number(j[0].lat), Number(j[0].lon)], [...new Set([j[0].name || parts[0], parts[1]].filter(Boolean))].join(", "), true);
+      const name = [...new Set([j[0].name || parts[0], parts[1]].filter(Boolean))].join(", ");
+      const ll = [Number(j[0].lat), Number(j[0].lon)];
+      if (which === "start") setPointAt(0, ll, name, true);
+      else if (!st.points.length) err.textContent = "Set your start first: search for it or tap the map.";
+      else setPointAt(st.points.length < 2 ? 1 : st.points.length - 1, ll, name, true);
     } catch {
       err.textContent = "Place search didn't answer. Tap the map instead.";
     }
   }
+  function checkPoints() {
+    const pts = st.points.map(p => p.ll);
+    if (pts.length < 2) return null;
+    for (let i = 1; i < pts.length; i++) if (dist(pts[i - 1], pts[i]) > 120000) return "Two of your points are more than 120 km apart. Add a place in between, or pick nearer points.";
+    const crow = pts.reduce((n, p, i) => i ? n + dist(pts[i - 1], p) : 0, 0) + (st.kind === "loop" ? dist(pts[pts.length - 1], pts[0]) : 0);
+    if (crow > 260000) return "That's a very long ride for this prototype. Try one under about 200 km.";
+    if (crow < 1500) return "Your points are very close together. Tap somewhere further away.";
+    return null;
+  }
+
+  /* ---------- Filling in the panel ---------- */
+  // Each step waits for the one before it. A newer change cancels an older run.
+  let runTimer = 0, runGen = 0;
+  function schedule() { clearTimeout(runTimer); runTimer = setTimeout(() => run("route"), 350); }
+  function bestSlotIdx() {
+    if (!st.slots?.length) return null;
+    const keep = st.wantT != null ? st.slots.findIndex(s => s.t.getTime() === st.wantT) : -1;
+    if (keep >= 0) return keep;
+    const b = st.slots.findIndex(s => s.best);
+    return b >= 0 ? b : 0;
+  }
+  async function run(from) {
+    const g = ++runGen, order = ["route", "time", "coffee", "plan"];
+    for (const step of order.slice(order.indexOf(from))) {
+      if (g !== runGen) return;
+      if (step === "route") {
+        const msg = checkPoints();
+        if (!ready() || msg) {
+          if (msg) $(".error", screenBy("where")).textContent = msg;
+          Object.assign(st, { routes: null, routesKey: "", routeIdx: null, slots: null, slotsKey: "", slotIdx: null, cafes: null, cafesKey: "", cafeIdx: null, plan: null, planKey: "" });
+          drawVisible();
+          return;
+        }
+        await loadRoutes();
+        if (g !== runGen || !st.routes?.length) return;
+        if (!route()) st.routeIdx = 0;
+        renderRoutes();
+      } else if (step === "time") {
+        await loadSlots();
+        if (g !== runGen) return;
+        if (st.slotIdx == null) st.slotIdx = bestSlotIdx();
+        renderSlots();
+      } else if (step === "coffee") {
+        await loadCafes();
+        if (g !== runGen) return;
+        if (st.cafeIdx == null && st.cafes) st.cafeIdx = st.cafes.length ? 0 : -1;
+        renderCafes();
+      } else if (step === "plan") {
+        if (route() && slot() && st.cafeIdx != null) await loadPlan();
+      }
+      drawVisible();
+    }
+  }
+  function sections() {
+    const voting = !screenBy("voter").hidden;
+    if (voting) return;
+    $("[data-intro]", root).hidden = st.points.length > 0;
+    screenBy("route").hidden = !ready();
+    screenBy("time").hidden = !route();
+    screenBy("coffee").hidden = !route();
+    screenBy("plan").hidden = !(route() && slot());
+  }
+  function renderStats() {
+    const r = shown(), el = $("[data-stats]", root);
+    if (!r) { el.textContent = st.points.length === 1 ? "Start set. Now tap where you'd like to ride to." : ""; return; }
+    const bits = [`<b>${km(r.line.total)}</b>`];
+    if (r.climb != null) bits.push(`<b>${Math.round(r.climb / 10) * 10} m</b> climb`);
+    bits.push(`<b>${dur(r.line.total / 1000 / st.pace)}</b> riding`);
+    if (r.surface && !r.surface.pending) bits.push(r.surface.roughKm < .05 ? "all tarmac" : `<b>${km(r.surface.roughKm * 1000)}</b> gravel`);
+    const s = slot();
+    if (s) bits.push(`${day(s.t)}, ${clock(s.t)}`);
+    el.innerHTML = bits.join(" · ");
+  }
+  // A small height profile of the route, from BRouter's heights.
+  function renderProfile() {
+    const box = $("[data-profile]", root), r = shown();
+    if (!r?.elev || r.elev.length < 3) { box.innerHTML = ""; return; }
+    const W = 360, H = 56, es = r.elev.map(p => p.e), lo = Math.min(...es), hi = Math.max(...es), span = Math.max(30, hi - lo);
+    const x = d => (d / r.line.total * W).toFixed(1), y = e => (H - 4 - (e - lo) / span * (H - 10)).toFixed(1);
+    const line = r.elev.map(p => `${x(p.d)},${y(p.e)}`).join(" ");
+    box.innerHTML = `<svg class="profile" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Height along the route: lowest ${Math.round(lo)} m, highest ${Math.round(hi)} m">` +
+      `<polygon points="0,${H} ${line} ${W},${H}" fill="#F9F0E5"/><polyline points="${line}" fill="none" stroke="#1F4D3A" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>` +
+      `<p class="opt-meta" style="display:flex;justify-content:space-between"><span>${Math.round(lo)} m to ${Math.round(hi)} m high</span><span>${km(r.line.total)}</span></p>`;
+  }
+  const drawVisible = () => { sections(); renderStats(); renderProfile(); if (st.routes?.length === 1) renderRoutes(); drawMap(); };
 
   /* ---------- Routes ---------- */
   function variants(s, f, loop) {
@@ -724,16 +780,25 @@ fieldset { margin: 0; }
     const j = await getJSON(url, {}, 15000);
     const rows = j.features?.[0]?.properties?.messages;
     if (!Array.isArray(rows) || rows.length < 3) throw new Error("No surface");
-    const iD = rows[0].indexOf("Distance"), iT = rows[0].indexOf("WayTags");
+    const iD = rows[0].indexOf("Distance"), iT = rows[0].indexOf("WayTags"), iE = rows[0].indexOf("Elevation");
     let d = 0;
+    const heights = [];
     const segs = rows.slice(1).map(m => {
       const tags = Object.fromEntries(String(m[iT] || "").split(" ").filter(Boolean).map(t => t.split("=")));
       const seg = { a: d, b: d + Number(m[iD] || 0), kind: kindOf(tags) };
       d = seg.b;
+      if (iE >= 0 && m[iE] !== "" && m[iE] != null && Number.isFinite(Number(m[iE]))) heights.push({ d: seg.b, e: Number(m[iE]) });
       return seg;
     });
     if (!(d > 0)) throw new Error("No surface");
     const scale = d / r.line.total, step = 100, kinds = [];
+    if (heights.length > 2) {
+      r.elev = heights.map(h => ({ d: h.d / scale, e: h.e }));
+      // Climb: count rises of more than 3 m, so small bumps in the height data don't add up.
+      let up = 0, ref = r.elev[0].e;
+      for (const h of r.elev) { if (h.e > ref + 3) { up += h.e - ref; ref = h.e; } else if (h.e < ref - 3) ref = h.e; }
+      r.climb = up;
+    }
     let k = 0;
     for (let x = 0; x < r.line.total; x += step) {
       const at = Math.min(x + step / 2, r.line.total) * scale;
@@ -782,37 +847,64 @@ fieldset { margin: 0; }
       setStretches(r, kinds, step);
     }
   }
-  const routeKey = () => JSON.stringify([st.start?.ll, st.finish?.ll, st.kind]);
+  const routeKey = () => JSON.stringify([st.points.map(p => p.ll), st.kind]);
   async function loadRoutes() {
     const scr = screenBy("route"), key = routeKey();
     if (st.routesKey === key) { renderRoutes(); return; }
     const gen = ++st.gen.route;
-    Object.assign(st, { routesKey: key, routes: null, routeIdx: null, slotsKey: "", cafesKey: "", planKey: "" });
+    Object.assign(st, { routesKey: key, routes: null, routeIdx: null, slotsKey: "", slots: null, slotIdx: null, cafesKey: "", cafes: null, cafeIdx: null, planKey: "", plan: null });
     renderRoutes();
-    status(scr, "Finding routes on roads for cycling…", true);
-    const s = st.start.ll, f = st.finish.ll, sets = variants(s, f, st.kind === "loop");
-    st.crossSide = drivesLeft(s) ? "right" : "left";
+    drawVisible();
+    status(scr, "Finding roads for cycling…", true);
+    const pts = st.points.map(p => p.ll), loop = st.kind === "loop";
+    // Two points: offer three routes to compare. More points: the one route through all of them, in order.
+    const sets = pts.length === 2 ? variants(pts[0], pts[1], loop) : [loop ? [...pts, pts[0]] : pts];
+    st.crossSide = drivesLeft(pts[0]) ? "right" : "left";
     const results = await Promise.all(sets.map(w => osrm(w).catch(() => null)));
     if (gen !== st.gen.route) return;
     let routes = results.filter(Boolean);
     routes = routes.filter((r, i) => !routes.slice(0, i).some(o => Math.abs(o.line.total - r.line.total) / r.line.total < 0.01 && o.cross === r.cross));
     st.routesLive = routes.length > 0;
     if (!st.routesLive) routes = sets.map(sketch);
-    routes.forEach((r, i) => { r.id = key + "#" + i; r.name = "Route " + "ABC"[i]; });
+    routes.forEach((r, i) => { r.id = key + "#" + i; r.name = routes.length > 1 ? "Route " + "ABC"[i] : "Your route"; });
     if (st.routesLive) routes.forEach(r => { r.surface = { pending: true, stretches: [] }; });
     else routes.forEach(sampleSurface);
     st.routes = routes;
+    st.routeIdx = 0;
     st.surfaceLive = st.routesLive;
     renderRoutes();
     drawVisible();
     if (!st.routesLive) { status(scr, ""); return; }
-    status(scr, "Checking the road surface along each route…", true);
+    status(scr, "Checking the road surface and climb…", true);
     try { await surfaceFor(routes); }
     catch { routes.forEach(sampleSurface); st.surfaceLive = false; }
     if (gen !== st.gen.route) return;
     status(scr, "");
     renderRoutes();
     drawVisible();
+  }
+  function renderRoutes() {
+    const scr = screenBy("route"), fs = $("[data-list=route]", scr), src = $(".source", scr), note = $("[data-route-note]", scr);
+    $$(".choice, .one", fs).forEach(l => l.remove());
+    if (!st.routes) { fs.hidden = true; src.textContent = ""; note.textContent = ""; return; }
+    fs.hidden = false;
+    const chips = routeChips();
+    const opt = (r, i) => {
+      const meta = [surfaceText(r.surface), crossText(r.cross)].filter(Boolean).join(" · ");
+      return `<span class="opt-top"><strong>${r.name}</strong><span>${km(r.line.total)}${r.climb != null ? ` · ${Math.round(r.climb / 10) * 10} m up` : ""} · ${dur(r.line.total / 1000 / st.pace)}</span></span>${bar(r)}<span class="opt-meta">${meta}</span>` +
+        (chips[i].length ? `<span class="chips">${chips[i].map(c => `<b class="chip">${c}</b>`).join("")}</span>` : "");
+    };
+    if (st.routes.length === 1) {
+      fs.insertAdjacentHTML("beforeend", `<div class="one opt">${opt(shown() || st.routes[0], 0)}</div>`);
+      note.textContent = "Drag a pin or tap to add a place to change it";
+    } else {
+      fs.insertAdjacentHTML("beforeend", st.routes.map((r, i) =>
+        `<label class="choice rich"><input type="radio" name="route" value="${i}"${i === st.routeIdx ? " checked" : ""}><span class="opt">${opt(r, i)}</span></label>`).join(""));
+      note.textContent = "Tap a line on the map to compare";
+    }
+    src.textContent = !st.routesLive
+      ? "Route finding didn't answer, so this is a sketch, not real roads, with sample surface."
+      : st.surfaceLive ? "Roads, surface and heights from OpenStreetMap." : "Roads from OpenStreetMap. Surface didn't load, so it is sample data.";
   }
   function bar(r) {
     if (r.surface.pending) return '<span class="bar" aria-hidden="true"><i class="pending" style="width:100%"></i></span>';
@@ -839,30 +931,6 @@ fieldset { margin: 0; }
     if (rs.every(r => !r.surface.pending)) best(r => r.surface.roughKm, "Smoothest");
     return chips;
   }
-  function renderRoutes() {
-    const scr = screenBy("route"), fs = $("[data-list=route]", scr), src = $(".source", scr);
-    if (!st.routes) { fs.hidden = true; src.textContent = ""; return; }
-    fs.hidden = false;
-    const chips = routeChips();
-    const opt = (r, i) => {
-      const meta = [surfaceText(r.surface), crossText(r.cross)].filter(Boolean).join(" · ");
-      return `<span class="opt-top"><strong>${r.name}</strong><span>${km(r.line.total)} · ${dur(r.line.total / 1000 / st.pace)}</span></span>${bar(r)}<span class="opt-meta">${meta}</span>` +
-        (chips[i].length ? `<span class="chips">${chips[i].map(c => `<b class="chip">${c}</b>`).join("")}</span>` : "");
-    };
-    const labels = $$(".choice", fs);
-    if (fs.dataset.key === st.routesKey && labels.length === st.routes.length) {
-      labels.forEach((l, i) => { $(".opt", l).innerHTML = opt(st.routes[i], i); });
-    } else {
-      labels.forEach(l => l.remove());
-      fs.insertAdjacentHTML("beforeend", st.routes.map((r, i) =>
-        `<label class="choice rich"><input type="radio" name="route" value="${i}"${i === st.routeIdx ? " checked" : ""}><span class="opt">${opt(r, i)}</span></label>`).join(""));
-      fs.dataset.key = st.routesKey;
-    }
-    src.textContent = !st.routesLive
-      ? "Route finding didn't answer, so these are sketches, not real roads, with sample surface."
-      : st.surfaceLive ? "Roads and surface from OpenStreetMap." : "Roads from OpenStreetMap. Surface didn't load, so it is sample data.";
-  }
-
   /* ---------- Best time ---------- */
   async function forecast(ll) {
     return getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${ll[0].toFixed(3)}&longitude=${ll[1].toFixed(3)}` +
@@ -918,7 +986,7 @@ fieldset { margin: 0; }
       const outW = avg(head.slice(0, half)), homeW = avg(head.slice(half).length ? head.slice(half) : head);
       const score = rainP * .5 + precip * 15 + Math.max(0, avg(head)) * 1.5 + ws * .3 + Math.max(0, 4 - tMin) * 3;
       const dir = (deg(Math.atan2(vx, vy)) + 360) % 360;
-      cands.push({ t, date, hr, rideH, rainP, precip, ws, gust, dir, code, tMin, tMax, outW, homeW, score });
+      cands.push({ i, t, date, hr, rideH, rainP, precip, ws, gust, dir, code, tMin, tMax, outW, homeW, score });
     }
     return cands;
   }
@@ -984,43 +1052,57 @@ fieldset { margin: 0; }
   }
   async function loadSlots() {
     const scr = screenBy("time"), r = route(), key = r.id + "|" + st.pace;
-    renderDays();
     if (st.slotsKey === key) { renderSlots(); return; }
     const gen = ++st.gen.time;
     Object.assign(st, { slotsKey: key, slots: null, cands: null, slotIdx: null });
     renderSlots();
-    status(scr, "Checking the forecast and wind along your route…", true);
-    let fc;
-    try { fc = await forecast(pointAt(r.line, r.line.total / 2)); st.slotsLive = true; }
-    catch { fc = sampleForecast(); st.slotsLive = false; }
-    if (gen !== st.gen.time) return;
-    st.cands = buildCands(fc, r.line, st.pace);
+    // One forecast serves every route in the same area: only fetch again if halfway moves more than about 10 km.
+    const mid = pointAt(r.line, r.line.total / 2), fcKey = mid.map(v => (Math.round(v * 10) / 10).toFixed(1)).join();
+    if (st.fcKey !== fcKey) {
+      status(scr, "Checking the forecast and the wind along your route…", true);
+      try { st.fc = await forecast(mid); st.slotsLive = true; }
+      catch { st.fc = sampleForecast(); st.slotsLive = false; }
+      if (gen !== st.gen.time) return;
+      st.fcKey = fcKey;
+    }
+    status(scr, "");
+    st.cands = buildCands(st.fc, r.line, st.pace);
     suggest();
     renderSlots();
   }
-  function slotLabel(s, i) {
-    return `<label class="choice rich"><input type="radio" name="slot" value="${i}"${i === st.slotIdx ? " checked" : ""}>${wxIcon(s)}<span class="opt">` +
-      `<span class="opt-top"><strong>${day(s.t)}, ${clock(s.t)}</strong>${s.best ? '<b class="chip">Best around your time</b>' : ""}</span>` +
-      `<span class="opt-meta">${weatherText(s)}. Back about ${clock(addH(s.t, s.rideH))}.</span>` +
-      `<span class="opt-meta wind">${windArrow(s)}${windText(s)}</span></span></label>`;
-  }
+  const rainShort = s => s.rainP < 20 && s.precip < .3 ? "dry" : s.rainP < 50 ? `${s.rainP}%` : "rain";
+  const smallArrow = s => `<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" style="transform:rotate(${Math.round(s.dir + 180)}deg);vertical-align:-2px"><path d="M8 14V3M4 7l4-4 4 4" fill="none" stroke="#1F4D3A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   function renderSlots() {
-    const scr = screenBy("time"), fs = $("[data-list=slot]", scr), fo = $("[data-list=other]", scr), src = $(".source", scr);
-    $$(".choice, .note", fs).forEach(l => l.remove());
+    const scr = screenBy("time"), fs = $("[data-list=slot]", scr), tiles = $("[data-tiles]", scr), fo = $("[data-list=other]", scr);
+    const det = $("[data-slot-detail]", scr), src = $(".source", scr), note = $("[data-time-note]", scr);
+    tiles.innerHTML = "";
     $$(".choice", fo).forEach(l => l.remove());
-    fs.hidden = fo.hidden = true;
-    if (!st.slots) { src.textContent = ""; return; }
+    fs.hidden = fo.hidden = det.hidden = true;
+    if (!st.slots) { src.textContent = ""; note.textContent = ""; return; }
     const near = st.slots.slice(0, st.nearCount), other = st.slots.slice(st.nearCount);
-    const [dName] = [new Date(st.wantDay + "T12:00")].map(d => d.toLocaleDateString("en-GB", { weekday: "long" }));
+    const wd = new Date(st.wantDay + "T12:00"), dName = wd.toLocaleDateString("en-GB", { weekday: "long" });
+    note.textContent = `around ${wd.toLocaleDateString("en-GB", { weekday: "short" })} ${st.wantPart === "any" ? "" : st.wantPart}`.trim();
     if (!near.length) status(scr, `No daylight start on ${dName} fits a ride this long. Try another day, a shorter route or a quicker pace.`);
     else status(scr, st.nearExact ? "" : `Nothing fits that time on ${dName}, so these are the closest starts.`);
-    if (near.length) { fs.hidden = false; fs.insertAdjacentHTML("beforeend", near.map((s, i) => slotLabel(s, i)).join("")); }
-    if (other.length) { fo.hidden = false; fo.insertAdjacentHTML("beforeend", other.map((s, i) => slotLabel(s, i + st.nearCount)).join("")); }
+    if (near.length) {
+      fs.hidden = false;
+      tiles.innerHTML = near.map((s, i) => `<label class="tile"><input type="radio" name="slot" value="${i}"${i === st.slotIdx ? " checked" : ""} aria-label="${day(s.t)}, ${clock(s.t)}: ${weatherText(s)}. ${windText(s)}">` +
+        `<span>${s.best ? '<em class="best">Best</em>' : ""}<b>${clock(s.t)}</b>${wxIcon(s)}<small>${Math.round(s.tMax)}° · ${rainShort(s)}</small><small>${smallArrow(s)} ${Math.round(s.ws)} km/h</small></span></label>`).join("");
+    }
+    if (other.length) {
+      fo.hidden = false;
+      fo.insertAdjacentHTML("beforeend", other.map((s, i) => `<label class="choice"><input type="radio" name="slot" value="${i + st.nearCount}"${i + st.nearCount === st.slotIdx ? " checked" : ""}>` +
+        `<span>${day(s.t)}, ${clock(s.t)}: ${weatherText(s)}, wind ${Math.round(s.ws)} km/h</span></label>`).join(""));
+    }
+    const s = slot();
+    if (s) {
+      det.hidden = false;
+      det.innerHTML = `<strong>${day(s.t)}, ${clock(s.t)} start, back about ${clock(addH(s.t, s.rideH))}</strong><span>${weatherText(s)}</span><span class="wind">${windArrow(s)}${windText(s)}</span>`;
+    }
     src.textContent = st.slotsLive
-      ? `Weather and wind: live from Open-Meteo (Met Office, ECMWF and DWD models). Wind is checked against the direction you ride each hour. Ride time includes a 30 minute coffee stop at ${st.pace} km/h.`
+      ? `Live from Open-Meteo (Met Office, ECMWF and DWD models). Wind is checked against the direction you ride each hour; switch the map to Wind to see it. Ride time includes a 30 minute coffee stop at ${st.pace} km/h.`
       : "The live forecast from Open-Meteo didn't load, so this is a sample forecast.";
   }
-
   /* ---------- Coffee ---------- */
   // Google ratings and reviews need a Google Maps Platform key with the Places API (New) turned on,
   // restricted to the site's address. Put it here, or for local testing run in the console:
@@ -1177,7 +1259,7 @@ fieldset { margin: 0; }
     st.planKey = key;
     st.plan = null;
     renderPlan();
-    let plan = { ...r, cafe: c, rerouted: false };
+    let plan = { ...r, cafe: c, rerouted: false, base: r.id };
     if (c && r.real && c.off > 30) {
       status(scr, "Fitting your coffee stop into the route…", true);
       try {
@@ -1188,7 +1270,7 @@ fieldset { margin: 0; }
         wps.splice(k + 1, 0, c.ll);
         const nr = await osrm(wps);
         try { await surfaceFor([nr]); } catch { nr.surface = r.surface; }
-        plan = { ...nr, name: r.name, cafe: c, rerouted: true };
+        plan = { ...nr, name: r.name, cafe: c, rerouted: true, base: r.id };
       } catch { /* keep the route as it was */ }
     }
     if (gen !== st.gen.plan) return;
@@ -1200,7 +1282,14 @@ fieldset { margin: 0; }
     drawVisible();
   }
   const placeName = p => (p?.name || "").split(",")[0];
-  const planName = () => st.name.trim() || (st.kind === "loop" ? `${placeName(st.start)} loop via ${placeName(st.finish)}` : `${placeName(st.start)} to ${placeName(st.finish)}`);
+  function planName() {
+    if (st.name.trim()) return st.name.trim();
+    const pts = st.points, s = pts[0];
+    if (!s) return "Your ride";
+    if (st.kind === "oneway") return `${placeName(s)} to ${placeName(pts[pts.length - 1])}`;
+    const far = pts.slice(1).reduce((m, p) => dist(s.ll, p.ll) > dist(s.ll, m.ll) ? p : m, pts[1] || s);
+    return `${placeName(s)} loop via ${placeName(far)}`;
+  }
   function planFacts() {
     const p = st.plan, s = slot(), rideH = p.line.total / 1000 / st.pace, stopH = p.cafe ? .5 : 0;
     return {
@@ -1220,7 +1309,7 @@ fieldset { margin: 0; }
     const actions = $(".plan-actions", scr);
     $("[data-share-status]", scr).textContent = "";
     $("[data-share-text]", scr).hidden = true;
-    if (!st.plan) { dl.replaceChildren(); timer.hidden = true; actions.hidden = true; return; }
+    if (!st.plan || !slot() || st.plan.base !== route()?.id) { dl.replaceChildren(); timer.hidden = true; actions.hidden = true; return; }
     actions.hidden = false;
     const f = planFacts();
     const rows = [["Ride", f.name], ["When", `${f.when}, back about ${f.back}`], ["Distance", f.distance], ["Surface", f.surface],
@@ -1231,7 +1320,7 @@ fieldset { margin: 0; }
     }));
     if (st.t0 && st.tDone) {
       const secs = Math.max(1, Math.round((st.tDone - st.t0) / 1000));
-      timer.innerHTML = `<strong>Planned in ${secs >= 60 ? `${Math.floor(secs / 60)} min ` : ""}${secs % 60} s</strong><span>${secs <= 300 ? "Under the 5 minute aim." : "Over the 5 minute aim. What slowed you down?"}</span>`;
+      timer.innerHTML = `<strong>Planned in ${secs >= 60 ? `${Math.floor(secs / 60)} min ` : ""}${secs % 60} s</strong><span>From your first point to a plan. ${secs <= 300 ? "Under the 5 minute aim." : "Over the 5 minute aim. What slowed you down?"}</span>`;
       timer.hidden = false;
     } else timer.hidden = true;
     const notes = [];
@@ -1435,22 +1524,24 @@ fieldset { margin: 0; }
       st.routeIdx = r;
       st.vote = null;
       stopWatching();
-      UI.reached = 3;
-      setArea(3);
-      $(".error", screenBy("time")).textContent = `${st.routes[r].name} won the vote. Check the time and coffee stop for it.`;
+      renderTally();
+      renderRoutes();
+      drawVisible();
+      run("time").then(() => { $(".error", screenBy("time")).textContent = `${st.routes[r].name} won the vote. Check the time and coffee stop for it.`; });
       return;
     }
     const t = win("time"), c = win("cafe");
-    if (t != null) st.slotIdx = t;
+    if (t != null) { st.slotIdx = t; st.wantT = slot()?.t.getTime() ?? null; }
     if (c != null) st.cafeIdx = c;
+    renderSlots(); renderCafes(); drawVisible();
     loadPlan().then(() => { $("[data-vote-status]", root).textContent = "Plan updated to the group's choices."; });
   }
 
   async function voterMode(poll, id) {
     const scr = $('[data-screen="voter"]', root);
-    screens.forEach(s => { s.hidden = true; });
-    nav.hidden = true;
+    $$(":scope > *", panelBody).forEach(el => { el.hidden = el !== scr; });
     scr.hidden = false;
+    $("[data-maphint]").hidden = true;
     $("[data-voter-title]", scr).textContent = `Vote on ${poll.title}`;
     $("[data-voter-lead]", scr).textContent = `${poll.by || "A friend"} is planning a ride of about ${poll.km} km. Pick what works for you.`;
     const form = $("[data-voter-form]", scr), results = $("[data-voter-tally]", scr);
@@ -1512,47 +1603,112 @@ fieldset { margin: 0; }
     });
   }
 
-  /* ---------- Maps ---------- */
-  const maps = new Map();
-  const dot = colour => window.L && L.divIcon({ className: "", iconSize: [20, 20], iconAnchor: [10, 10],
-    html: `<span style="display:block;width:20px;height:20px;border-radius:50%;background:${colour};border:3px solid #fff;box-shadow:0 0 0 1px ${GREEN}"></span>` });
-  const cup = on => L.divIcon({ className: "", iconSize: [18, 18], iconAnchor: [9, 9],
-    html: `<span style="display:block;width:18px;height:18px;border-radius:5px;border:2px solid ${GREEN};background:${on ? ORANGE : "#fff"}"></span>` });
-  function setupMap(fig) {
-    fig.innerHTML = '<div class="live"></div><figcaption></figcaption>';
-    const map = L.map($(".live", fig), { zoomControl: true }).setView([51.5072, -0.1276], 10);
+  /* ---------- The map ---------- */
+  let map = null, layers = null;
+  const desktop = () => innerWidth > 760;
+  function initMap() {
+    if (typeof L === "undefined") {
+      $("#map").innerHTML = '<p style="padding:24px;max-width:40ch;margin-left:auto">The map couldn\'t load. You can still search for your start and where you ride to in the panel.</p>';
+      return;
+    }
+    map = L.map("map", { zoomControl: false, keyboard: true }).setView([51.5072, -0.1276], 10);
+    L.control.zoom({ position: "bottomright" }).addTo(map);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
     }).addTo(map);
-    const group = L.layerGroup().addTo(map);
-    if (fig.dataset.map === "pick") {
-      map.on("click", ev => {
-        const ll = [ev.latlng.lat, ev.latlng.lng];
-        if (!st.start) setPoint("start", ll);
-        else if (!st.finish) setPoint("finish", ll);
-        else $("figcaption", fig).textContent = "Both pins are set. Drag one to move it, or clear both.";
-      });
-    }
-    const e = { map, group, fitted: "" };
-    maps.set(fig, e);
-    return e;
+    layers = { routes: L.layerGroup().addTo(map), cafes: L.layerGroup().addTo(map), pins: L.layerGroup().addTo(map) };
+    map.on("click", ev => {
+      if (!screenBy("voter").hidden) return;
+      addPoint([ev.latlng.lat, ev.latlng.lng]);
+    });
   }
-  function pins(group, bounds, draggable) {
-    for (const which of ["start", "finish"]) {
-      if (!st[which]) continue;
-      const m = L.marker(st[which].ll, { icon: dot(which === "start" ? GREEN : ORANGE), draggable, keyboard: false, title: which === "start" ? "Start" : "Finish" }).addTo(group);
-      if (draggable) m.on("dragend", () => { const p = m.getLatLng(); setPoint(which, [p.lat, p.lng]); });
-      bounds.push(st[which].ll);
+  const pinIcon = (role, label) => L.divIcon({ className: "", iconSize: [26, 26], iconAnchor: [13, 13],
+    html: `<span class="pin-num" style="background:${role === "start" ? GREEN : role === "finish" ? ORANGE : "#fff"};color:${role === "start" ? "#fff" : GREEN}">${label}</span>` });
+  const cupIcon = on => L.divIcon({ className: "", iconSize: [24, 24], iconAnchor: [12, 12],
+    html: `<span style="display:grid;place-items:center;width:24px;height:24px;border-radius:7px;border:2px solid ${GREEN};background:${on ? ORANGE : "#fff"};box-shadow:0 2px 5px rgba(0,0,0,.25)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="${GREEN}" stroke-width="2.4" stroke-linecap="round"><path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM16 10h1a3 3 0 0 1 0 6h-1"/></svg></span>` });
+  // Where the route sits in the wind, every 500 m, for the hour you'd be riding there.
+  function windStretches(r, s) {
+    const H = st.fc?.hourly;
+    if (!H || s?.i == null) return null;
+    const out = [], step = 500;
+    for (let a = 0; a < r.line.total; a += step) {
+      const b = Math.min(a + step, r.line.total), j = Math.min(H.time.length - 1, s.i + Math.floor((a / 1000) / st.pace));
+      const w = H.wind_speed_10m[j] ?? 0, from = H.wind_direction_10m[j] ?? 0;
+      const head = w * Math.cos(rad(from - bearingAt(r.line, (a + b) / 2)));
+      const kind = head > 5 ? "head" : head < -5 ? "tail" : "cross", last = out[out.length - 1];
+      if (last && last.kind === kind) last.b = b; else out.push({ a, b, kind });
+    }
+    return out;
+  }
+  const WIND_COL = { head: ORANGE, cross: "#8E9C94", tail: GREEN };
+  function drawLine(r, on, onClick) {
+    const g = layers.routes;
+    if (!on) {
+      const l = L.polyline(r.line.coords, { color: GREEN, weight: 5, opacity: .3 }).addTo(g);
+      if (onClick) l.on("click", ev => { L.DomEvent.stop(ev); onClick(); });
+      return;
+    }
+    L.polyline(r.line.coords, { color: "#fff", weight: 11, opacity: .95, interactive: false }).addTo(g);
+    const s = slot(), wind = st.layer === "wind" ? windStretches(r, s) : null;
+    if (wind) {
+      for (const w of wind) L.polyline(part(r.line, w.a, w.b), { color: WIND_COL[w.kind], weight: 6, interactive: false }).addTo(g);
+    } else {
+      L.polyline(r.line.coords, { color: GREEN, weight: 6, interactive: false }).addTo(g);
+      for (const x of r.surface?.stretches || []) if (x.kind === "rough") L.polyline(part(r.line, x.a, x.b), { color: FLAG, weight: 7, interactive: false }).addTo(g);
+    }
+    // Small arrows every few km so the direction of the ride is clear.
+    const every = Math.max(3000, r.line.total / 12);
+    for (let d = every / 2; d < r.line.total; d += every) {
+      const p = pointAt(r.line, d), b = bearingAt(r.line, d);
+      L.marker(p, { interactive: false, keyboard: false, icon: L.divIcon({ className: "", iconSize: [14, 14], iconAnchor: [7, 7],
+        html: `<svg width="14" height="14" viewBox="0 0 14 14" style="transform:rotate(${Math.round(b)}deg)"><path d="M3 10l4-6 4 6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>` }) }).addTo(g);
     }
   }
-  function drawRoute(group, r, on, onClick) {
-    const base = L.polyline(r.line.coords, { color: GREEN, weight: on ? 6 : 5, opacity: on ? 1 : .35 }).addTo(group);
-    if (onClick) base.on("click", onClick);
-    for (const s of r.surface?.stretches || []) {
-      if (s.kind !== "rough") continue;
-      const l = L.polyline(part(r.line, s.a, s.b), { color: FLAG, weight: on ? 7 : 5, opacity: on ? 1 : .45 }).addTo(group);
-      if (onClick) l.on("click", onClick);
+  function fitTo(coords) {
+    if (!map || coords.length < 1) return;
+    const pr = root.getBoundingClientRect();
+    const opts = desktop()
+      ? { paddingTopLeft: [pr.right + 24, 70], paddingBottomRight: [60, 60], maxZoom: 14 }
+      : { paddingTopLeft: [30, 70], paddingBottomRight: [30, innerHeight - pr.top + 56], maxZoom: 14 };
+    if (coords.length === 1) map.setView(coords[0], Math.max(map.getZoom(), 12));
+    else map.fitBounds(coords, opts);
+  }
+  function drawMap() {
+    if (!map) return;
+    layers.routes.clearLayers(); layers.cafes.clearLayers(); layers.pins.clearLayers();
+    const r = shown();
+    (st.routes || []).forEach((x, i) => { if (i !== st.routeIdx) drawLine(x, false, () => pickRadio("route", i)); });
+    if (r) drawLine(r, true);
+    if (route() && !screenBy("coffee").hidden) (st.cafes || []).forEach((c, i) => {
+      L.marker(c.ll, { icon: cupIcon(i === st.cafeIdx), title: c.name, keyboard: false, zIndexOffset: i === st.cafeIdx ? 500 : 0 })
+        .addTo(layers.cafes).on("click", ev => { L.DomEvent.stop(ev); pickRadio("cafe", i); });
+    });
+    st.points.forEach((p, i) => {
+      const role = pointRole(i), label = role === "start" ? "S" : role === "finish" ? "F" : String(i);
+      const m = L.marker(p.ll, { icon: pinIcon(role, label), draggable: true, keyboard: false, zIndexOffset: 1000, title: p.name || "" }).addTo(layers.pins);
+      m.on("click", ev => L.DomEvent.stop(ev));
+      m.on("dragend", () => { const q = m.getLatLng(); setPointAt(i, [q.lat, q.lng]); });
+    });
+    // Fit the map to the routes when they're new; otherwise leave the rider's view alone.
+    const all = st.routes ? st.routes.flatMap(x => x.line.coords) : st.points.map(p => p.ll);
+    const key = st.routes ? st.routesKey : st.fitKey === "" ? "pts" + st.points.length : st.fitKey;
+    if (all.length && st.fitKey !== key) {
+      const inView = map.getBounds().pad(-0.05).contains(L.latLngBounds(all));
+      if (!inView || st.fitKey === "") fitTo(all);
+      st.fitKey = key;
     }
+    legendAndWind();
+  }
+  function legendAndWind() {
+    const lg = $("[data-legend]"), chip = $("[data-windchip]"), r = shown(), s = slot();
+    $$("[data-layer]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.layer === st.layer)));
+    const sw = (c, t) => `<span><i style="background:${c}"></i>${t}</span>`;
+    lg.hidden = !r;
+    lg.innerHTML = st.layer === "wind"
+      ? (s ? sw(GREEN, "Tailwind") + sw("#8E9C94", "Crosswind") + sw(ORANGE, "Headwind") : "Pick a start time to see the wind")
+      : sw(GREEN, "Tarmac") + sw(FLAG, "Gravel or off-road") + (st.routes?.length > 1 ? `<span><i style="background:${GREEN};opacity:.3"></i>Other routes</span>` : "");
+    chip.hidden = !s;
+    if (s) chip.innerHTML = `${windArrow(s).replace('class="wind-arrow"', "")}<span><b>${Math.round(s.ws)}</b> km/h<br><small>from the ${COMPASS[Math.round(s.dir / 45) % 8]}${s.gust >= s.ws + 8 ? `, gusts ${Math.round(s.gust)}` : ""}</small></span>`;
   }
   function pickRadio(name, i) {
     const box = $(`input[name="${name}"][value="${i}"]`, root);
@@ -1560,119 +1716,60 @@ fieldset { margin: 0; }
     box.checked = true;
     box.dispatchEvent(new Event("change", { bubbles: true }));
   }
-  function drawMap(fig) {
-    const e = maps.get(fig) || setupMap(fig), { map, group } = e, mode = fig.dataset.map;
-    map.invalidateSize();
-    group.clearLayers();
-    let bounds = [], text = "", key = "";
-    if (mode === "pick") {
-      pins(group, bounds, true);
-      const fin = st.kind === "loop" ? "turning point" : "finish";
-      text = !st.start ? "Tap the map to drop your start pin, or search above."
-        : !st.finish ? `Now tap your ${fin}${st.kind === "loop" ? ", the far end of the loop" : ""}.`
-        : `${km(dist(st.start.ll, st.finish.ll))} apart in a straight line. Drag a pin to move it.`;
-      if (st.fitPick) { key = Math.random() + ""; st.fitPick = false; } else key = e.fitted;
-    } else if (mode === "routes") {
-      if (st.routes) {
-        st.routes.forEach((r, i) => { if (i !== st.routeIdx) drawRoute(group, r, false, () => pickRadio("route", i)); });
-        if (route()) drawRoute(group, route(), true);
-        st.routes.forEach(r => { bounds = bounds.concat(r.line.coords); });
-        text = route() ? `${route().name}: ${km(route().line.total)}. Tap another line to compare.` : "Tap a route on the map or pick one below.";
-      } else text = "Finding routes…";
-      pins(group, bounds, false);
-      key = st.routesKey + (st.routes ? "+" : "");
-    } else if (mode === "coffee" && route()) {
-      const r = route(), half = pointAt(r.line, r.line.total / 2);
-      drawRoute(group, r, true);
-      L.circleMarker(half, { radius: 18, color: ORANGE, weight: 2, dashArray: "4 4", fill: false }).addTo(group);
-      (st.cafes || []).forEach((c, i) => L.marker(c.ll, { icon: cup(i === st.cafeIdx), title: c.name }).addTo(group).on("click", () => pickRadio("cafe", i)));
-      pins(group, [], false);
-      bounds = r.line.coords;
-      text = `Halfway is about ${km(r.line.total / 2)} in, inside the dashed circle.`;
-      key = r.id;
-    } else if (mode === "plan" && st.plan) {
-      const p = st.plan;
-      drawRoute(group, p, true);
-      if (p.cafe) L.marker(p.cafe.ll, { icon: cup(true), title: p.cafe.name }).addTo(group);
-      pins(group, [], false);
-      bounds = p.line.coords;
-      text = `${km(p.line.total)}${p.cafe ? `, with a stop at ${p.cafe.name}` : ""}.`;
-      key = st.planKey;
-    }
-    $("figcaption", fig).textContent = text;
-    if (bounds.length > 1 && e.fitted !== key) { map.fitBounds(bounds, { padding: [24, 24] }); e.fitted = key; }
-    else if (bounds.length === 1 && e.fitted !== key) { map.setView(bounds[0], 12); e.fitted = key; }
-  }
-  function drawVisible() {
-    if (typeof L === "undefined") return;
-    $$("[data-map]", root).forEach(fig => { if (!fig.closest(".cc-screen").hidden) drawMap(fig); });
-  }
-  if (typeof L === "undefined") {
-    $$("[data-map]", root).forEach(fig => {
-      fig.innerHTML = "<figcaption>The map couldn't load. You can still search for places and pick from the lists.</figcaption>";
-    });
-  }
 
   /* ---------- Events ---------- */
   root.addEventListener("change", ev => {
     const t = ev.target;
     if (t.type !== "radio") return;
     const v = Number(t.value);
-    if (t.name === "kind") { st.kind = t.value; renderWhere(); }
-    else if (t.name === "pace") st.pace = v;
-    else if (t.name === "route") st.routeIdx = v;
-    else if (t.name === "slot") st.slotIdx = v;
+    if (t.name === "kind") { st.kind = t.value; renderPoints(); schedule(); }
+    else if (t.name === "pace") { st.pace = v; if (route()) run("time"); }
+    else if (t.name === "route") { st.routeIdx = v; renderRoutes(); drawVisible(); run("time"); }
+    else if (t.name === "slot") {
+      st.slotIdx = v; st.wantT = slot()?.t.getTime() ?? null;
+      renderSlots(); renderCafes(); renderPlan(); drawVisible();
+    }
     else if (t.name === "day" || t.name === "part") {
       if (t.name === "day") st.wantDay = t.value; else st.wantPart = t.value;
-      if (st.cands) { suggest(); renderSlots(); }
+      st.wantT = null;
+      if (st.cands) {
+        suggest(); st.slotIdx = bestSlotIdx();
+        renderSlots(); renderCafes();
+        if (st.plan) renderPlan(); else run("plan");
+        drawVisible();
+      }
     }
-    else if (t.name === "cafe") st.cafeIdx = v;
-    else return;
-    $$(".error", screens[UI.area]).forEach(e => { e.textContent = ""; });
-    touched();
-    drawVisible();
+    else if (t.name === "cafe") { st.cafeIdx = v; renderCafes(); drawVisible(); run("plan"); }
   });
-  root.addEventListener("input", ev => { if (ev.target.matches("[data-name]")) st.name = ev.target.value; });
+  root.addEventListener("input", ev => { if (ev.target.matches("[data-name]")) { st.name = ev.target.value; if (st.plan) renderPlan(); } });
   root.addEventListener("submit", ev => {
     ev.preventDefault();
     const form = ev.target;
     if (!form.dataset.search) return;
     const q = $("input", form).value.trim();
-    if (q && q !== st[form.dataset.search]?.name) geocode(form.dataset.search, q);
+    if (q) geocode(form.dataset.search, q);
   });
   root.addEventListener("click", ev => {
     const b = ev.target.closest("button");
     if (!b || b.closest("form")) return;
     const a = b.dataset;
-    if ("next" in a) next();
-    else if ("back" in a) setArea(UI.area - 1);
-    else if ("area" in a) setArea(Number(a.area));
-    else if ("home" in a) setArea(0);
-    else if ("exit" in a) exitFull();
+    if ("remove" in a) removePoint(Number(a.remove));
+    else if ("undo" in a) { st.points.pop(); pointsChanged(); }
+    else if ("clear" in a) { st.points = []; pointsChanged(); }
     else if ("sample" in a) {
-      if (!st.t0) st.t0 = Date.now();
       st.kind = "loop";
       $('input[name="kind"][value="loop"]', root).checked = true;
-      UI.area = 1;
-      setPoint("start", [51.4613, -0.3037], "Richmond, London", true);
-      setPoint("finish", [51.2508, -0.3116], "Box Hill, Surrey", true);
-      UI.reached = Math.max(UI.reached, 1);
-      setArea(1);
+      st.points = [{ ll: [51.4613, -0.3037], name: "Richmond, London" }, { ll: [51.2508, -0.3116], name: "Box Hill, Surrey" }];
+      pointsChanged(true);
     }
     else if ("locate" in a) {
       const err = $(".error", screenBy("where"));
       if (!navigator.geolocation) { err.textContent = "Your browser can't share your location. Search instead."; return; }
       b.textContent = "Finding you…";
       navigator.geolocation.getCurrentPosition(
-        pos => { b.textContent = "Use my location"; setPoint("start", [pos.coords.latitude, pos.coords.longitude], null, true); },
-        () => { b.textContent = "Use my location"; err.textContent = "We couldn't get your location. Search or tap the map instead."; },
+        pos => { b.textContent = "Start from my location"; setPointAt(0, [pos.coords.latitude, pos.coords.longitude], null, true); },
+        () => { b.textContent = "Start from my location"; err.textContent = "We couldn't get your location. Search or tap the map instead."; },
         { timeout: 10000 });
-    }
-    else if ("clear" in a) {
-      st.start = st.finish = null;
-      $("#q-start").value = $("#q-finish").value = "";
-      touched();
-      drawVisible();
     }
     else if ("gpx" in a) downloadGpx();
     else if ("share" in a) share();
@@ -1685,53 +1782,43 @@ fieldset { margin: 0; }
     else if ("voteSend" in a) sendVote();
     else if ("voteApply" in a) applyWinners();
     else if ("again" in a) {
-      st = fresh();
-      $$("input[type=search], [data-name]", root).forEach(i => { i.value = ""; });
+      const keep = { wantDay: st.wantDay, wantPart: st.wantPart, pace: st.pace };
+      st = Object.assign(fresh(), keep);
+      $("[data-name]", root).value = "";
       $('input[name="kind"][value="loop"]', root).checked = true;
-      $('input[name="pace"][value="20"]', root).checked = true;
-      $('input[name="part"][value="morning"]', root).checked = true;
       $("[data-vote]", root).hidden = true;
       $("[data-vote-status]", root).textContent = "";
       stopWatching();
       renderTally();
-      UI.reached = 0;
-      setArea(0);
+      renderRoutes(); renderSlots(); renderCafes(); renderPlan();
+      pointsChanged();
+      panelBody.scrollTop = 0;
+    }
+    else if ("about" in a) { $("[data-about-box]").hidden = false; $("[data-about-close]").focus(); }
+    else if ("grip" in a) {
+      const cls = root.classList;
+      if (cls.contains("tall")) { cls.remove("tall"); cls.add("short"); }
+      else if (cls.contains("short")) cls.remove("short");
+      else cls.add("tall");
+      setTimeout(() => map?.invalidateSize(), 300);
     }
   });
-
-  const behind = () => document.querySelectorAll(".page > header, .page > main > section:not(#prototype), #prototype > div:first-child");
-  function enterFull(opener) {
-    UI.full = true; UI.opener = opener;
-    document.documentElement.classList.add("cc-full-on");
-    behind().forEach(el => { el.inert = true; });
-    root.classList.add("is-full");
-    root.setAttribute("role", "dialog");
-    root.setAttribute("aria-modal", "true");
-    exitButton.hidden = false;
-    setArea(UI.area);
-  }
-  function exitFull() {
-    UI.full = false;
-    document.documentElement.classList.remove("cc-full-on");
-    behind().forEach(el => { el.inert = false; });
-    root.classList.remove("is-full");
-    root.removeAttribute("role");
-    root.removeAttribute("aria-modal");
-    exitButton.hidden = true;
-    requestAnimationFrame(drawVisible);
-    UI.opener?.focus();
-  }
-  document.querySelector("[data-try]").addEventListener("click", ev => enterFull(ev.currentTarget));
-  document.querySelector("[data-goals]").addEventListener("click", () => document.getElementById("h-tasks").focus());
-  document.addEventListener("keydown", ev => { if (ev.key === "Escape" && UI.full) exitFull(); });
+  $$("[data-layer]").forEach(b => b.addEventListener("click", () => { st.layer = b.dataset.layer; drawMap(); }));
+  const closeAbout = () => { $("[data-about-box]").hidden = true; $("[data-about]", root).focus(); };
+  $("[data-about-close]").addEventListener("click", closeAbout);
+  $("[data-about-box]").addEventListener("click", ev => { if (ev.target === ev.currentTarget) closeAbout(); });
+  document.addEventListener("keydown", ev => { if (ev.key === "Escape" && !$("[data-about-box]").hidden) closeAbout(); });
   let resizeTimer;
-  window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(drawVisible, 150); });
+  window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => map?.invalidateSize(), 150); });
 
-  setArea(0, false);
+  initMap();
+  renderDays();
   $("#vote-name", root).value = stored("amwayfinder.name");
+  renderPoints();
+  drawVisible();
   if (location.hash.startsWith("#vote=")) {
     const [data, id] = location.hash.slice(6).split("&p=");
-    try { voterMode(JSON.parse(unb64(data)), /^[A-Za-z0-9]{10}$/.test(id || "") ? id : null); root.scrollIntoView({ block: "start" }); }
+    try { voterMode(JSON.parse(unb64(data)), /^[A-Za-z0-9]{10}$/.test(id || "") ? id : null); }
     catch { /* a broken link just opens the planner */ }
   }
 })();
