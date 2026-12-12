@@ -95,3 +95,17 @@ Each part answers something a rider said (see the second brain's `customer-feedb
 ## Left out
 
 Sign-in, payment, saved plans, turn-by-turn directions, and notifications when someone votes.
+
+## Anywhere in the UK and the US
+
+Every service the prototype uses covers the world (OpenStreetMap search, routing and map data, BRouter, Open-Meteo), and it was tested with live rides in Edinburgh, Manchester, Cardiff, Belfast, Inverness, San Francisco, Boulder, Austin, New York and Chicago.
+
+- **Where you are:** once you allow it, the map opens where you are; if you don't, it opens on London.
+- **Units:** a km / miles switch under the pace buttons, remembered on the device. US English starts in miles and °F, with heights in feet.
+- **Words and dates:** US English says "paved" and "Sun, Dec 13"; UK English says "tarmac" and "Sun 13 Dec". Busy-road turns count the turns that cross traffic: right in the UK, left in the US.
+- **Heat and air quality:** start times over 26°C and air worse than US AQI 100 score lower, with a warning from 30°C or AQI 100 (air quality from Open-Meteo).
+- **Stops:** when no café is near halfway, gas stations and shops are offered for water and snacks.
+- **Busy roads:** the route says how far it runs on busy roads with no bike lane or shoulder recorded in OpenStreetMap.
+- **Longer rides:** points up to 170 km apart and rides up to about 320 km, for centuries and long gravel rides.
+- **Ride with GPS** is in the list of apps the GPX works with.
+

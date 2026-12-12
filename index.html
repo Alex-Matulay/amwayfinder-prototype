@@ -196,6 +196,13 @@ legend { padding: 0; }
 .card details ol { padding-left: 20px; display: grid; gap: 3px; }
 .providers { list-style: none; display: grid; gap: 5px; }
 .providers b { color: var(--ink); }
+.units { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); }
+.units > span { margin-right: 4px; }
+.units label { position: relative; }
+.units input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.units label span { display: inline-grid; place-items: center; min-width: 56px; min-height: 36px; padding: 0 10px; border: 1px solid var(--hairline); border-radius: var(--r-ctl); background: var(--card); color: var(--ink); }
+.units input:checked + span { background: var(--soft); border-color: var(--ink); font-weight: 600; }
+.units input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
 .gpx-note { font-size: 13px; color: var(--muted); margin-top: -4px; }
 .more-cafes { justify-self: start; }
 .route-changed { background: var(--soft); border-radius: var(--r-ctl); padding: 8px 12px; font-size: 14px; font-weight: 600; }
@@ -334,9 +341,14 @@ legend { padding: 0; }
           <label><input type="radio" name="part" value="any"><span>Any<small>daylight</small></span></label>
         </div>
         <div class="seg" role="radiogroup" aria-label="Your pace">
-          <label><input type="radio" name="pace" value="16"><span>Social<small>16 km/h</small></span></label>
-          <label><input type="radio" name="pace" value="20" checked><span>Steady<small>20 km/h</small></span></label>
-          <label><input type="radio" name="pace" value="25"><span>Brisk<small>25 km/h</small></span></label>
+          <label><input type="radio" name="pace" value="16"><span>Social<small data-pace-label="16">16 km/h</small></span></label>
+          <label><input type="radio" name="pace" value="20" checked><span>Steady<small data-pace-label="20">20 km/h</small></span></label>
+          <label><input type="radio" name="pace" value="25"><span>Brisk<small data-pace-label="25">25 km/h</small></span></label>
+        </div>
+        <div class="units" role="radiogroup" aria-label="Distances in">
+          <span>Distances in</span>
+          <label><input type="radio" name="units" value="km"><span>km</span></label>
+          <label><input type="radio" name="units" value="mi"><span>miles</span></label>
         </div>
       </section>
 
@@ -376,7 +388,7 @@ legend { padding: 0; }
         <div class="timer" data-timer hidden></div>
         <div class="plan-actions">
           <button type="button" class="primary" data-gpx>Get the GPX</button>
-          <p class="gpx-note" data-gpx-note>Works with Garmin, Wahoo, Hammerhead, Komoot and Strava.</p>
+          <p class="gpx-note" data-gpx-note>Works with Garmin, Wahoo, Hammerhead, Ride with GPS, Komoot and Strava.</p>
           <button type="button" class="ghost" data-vote-open aria-expanded="false" aria-controls="vote-panel">Let your group vote on it</button>
           <button type="button" class="ghost" data-share>Send the plan as it is</button>
           <p class="status" data-share-status aria-live="polite"></p>
@@ -398,10 +410,10 @@ legend { padding: 0; }
         </div>
         <details><summary>Put it on your bike computer</summary>
           <p><b>On a phone</b></p>
-          <ol><li>Tap Get the GPX.</li><li>In the list of apps that opens, choose Garmin Connect (or Wahoo, Komoot, Strava). If it isn't there, choose Save to Files, then open the file from Files and pick the app.</li><li>Save it as a cycling course, then send it to your device. The coffee stop shows as a point on the course.</li></ol>
+          <ol><li>Tap Get the GPX.</li><li>In the list of apps that opens, choose Garmin Connect (or Wahoo, Ride with GPS, Komoot, Strava). If it isn't there, choose Save to Files, then open the file from Files and pick the app.</li><li>Save it as a cycling course, then send it to your device. The coffee stop shows as a point on the course.</li></ol>
           <p><b>On a computer</b></p>
           <ol><li>Download the GPX file.</li><li>At connect.garmin.com, open Training, then Courses, and choose Import.</li><li>Sync your device.</li></ol>
-          <p>If the phone app won't take the file, importing on the Garmin Connect website always works, on a phone's browser too.</p>
+          <p>If the phone app won't take the file, importing on the Garmin Connect website always works, on a phone's browser too. In Ride with GPS, choose Upload on the website and pick the file.</p>
         </details>
         <p class="source"></p>
         <button type="button" class="text-button" data-again>Plan another ride</button>
@@ -478,9 +490,22 @@ legend { padding: 0; }
   const GREEN = "#1F4D3A", ORANGE = "#E8833A", FLAG = "#A8501A", HEADWIND = "#7B4BA6";
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" }[c]));
   const p2 = n => String(n).padStart(2, "0");
-  const km = m => (m < 9950 ? (m / 1000).toFixed(1) : Math.round(m / 1000)) + " km";
+  // Units: kilometres or miles, remembered on this device. US English starts in miles and °F; everyone else in km and °C.
+  const US = /^en-US$/i.test(navigator.language || "");
+  let units = (() => { try { return localStorage.getItem("amwayfinder.units"); } catch { return null; } })() || (US ? "mi" : "km");
+  const MI = 1609.344;
+  const km = m => units === "mi"
+    ? (m < 16010 ? (m / MI).toFixed(1) : Math.round(m / MI)) + " mi"
+    : (m < 9950 ? (m / 1000).toFixed(1) : Math.round(m / 1000)) + " km";
+  const spd = kmh => units === "mi" ? `${Math.round(kmh / 1.609344)} mph` : `${Math.round(kmh)} km/h`;
+  const ht = (m, round = 1) => units === "mi" ? `${Math.round(m * 3.28084 / round) * round} ft` : `${Math.round(m / round) * round} m`;
+  const tmp = c => US ? Math.round(c * 9 / 5 + 32) : Math.round(c);
+  const degUnit = US ? "°F" : "°C";
+  // US riders say "paved", "gas station" and "Sun, Dec 13"; UK riders say "tarmac", "petrol station" and "Sun 13 Dec".
+  const LOC = US ? "en-US" : "en-GB";
+  const PAVED = US ? "paved" : "tarmac";
   const dur = h => { const m = Math.round(h * 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${p2(m % 60)} min`; };
-  const day = d => d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+  const day = d => d.toLocaleDateString(LOC, { weekday: "short", day: "numeric", month: "short" });
   const clock = d => { let h = d.getHours(); const m = d.getMinutes(), ap = h < 12 ? "am" : "pm"; h = h % 12 || 12; return m ? `${h}:${p2(m)}${ap}` : `${h}${ap}`; };
   const addH = (d, h) => { const t = new Date(d.getTime() + h * 3600e3); t.setMinutes(Math.round(t.getMinutes() / 5) * 5, 0, 0); return t; };
   const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
@@ -717,9 +742,9 @@ legend { padding: 0; }
   function checkPoints() {
     const pts = st.points.map(p => p.ll);
     if (pts.length < 2) return null;
-    for (let i = 1; i < pts.length; i++) if (dist(pts[i - 1], pts[i]) > 120000) return "Two of your points are more than 120 km apart. Add a place in between, or pick nearer points.";
+    for (let i = 1; i < pts.length; i++) if (dist(pts[i - 1], pts[i]) > 170000) return `Two of your points are more than ${km(170000)} apart. Add a place in between, or pick nearer points.`;
     const crow = pts.reduce((n, p, i) => i ? n + dist(pts[i - 1], p) : 0, 0) + (st.kind === "loop" ? dist(pts[pts.length - 1], pts[0]) : 0);
-    if (crow > 260000) return "That's a very long ride for this prototype. Try one under about 200 km.";
+    if (crow > 420000) return `That's a very long ride for this prototype. Try one under about ${km(320000)}.`;
     if (crow < 1500) return "Your points are very close together. Tap somewhere further away.";
     return null;
   }
@@ -785,9 +810,9 @@ legend { padding: 0; }
     const r = shown(), el = $("[data-stats]", root);
     if (!r) { el.textContent = st.points.length === 1 ? "Start set. Now tap where you'd like to ride to." : ""; return; }
     const bits = [`<b>${km(r.line.total)}</b>`];
-    if (r.climb != null) bits.push(`<b>${Math.round(r.climb / 10) * 10} m</b> climb`);
+    if (r.climb != null) bits.push(`<b>${ht(r.climb, 10)}</b> climb`);
     bits.push(`<b>${dur(r.line.total / 1000 / st.pace)}</b> riding`);
-    if (r.surface && !r.surface.pending) bits.push(r.surface.roughKm < .05 ? "all tarmac" : `<b>${km(r.surface.roughKm * 1000)}</b> gravel`);
+    if (r.surface && !r.surface.pending) bits.push(r.surface.roughKm < .05 ? `all ${PAVED}` : `<b>${km(r.surface.roughKm * 1000)}</b> gravel`);
     const s = slot();
     if (s) bits.push(`${day(s.t)}, ${clock(s.t)}`);
     el.innerHTML = bits.join(" · ");
@@ -801,7 +826,7 @@ legend { padding: 0; }
     const line = r.elev.map(p => `${x(p.d)},${y(p.e)}`).join(" ");
     box.innerHTML = `<svg class="profile" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Height along the route: lowest ${Math.round(lo)} m, highest ${Math.round(hi)} m">` +
       `<polygon points="0,${H} ${line} ${W},${H}" fill="#F9F0E5"/><polyline points="${line}" fill="none" stroke="#1F4D3A" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>` +
-      `<p class="opt-meta" style="display:flex;justify-content:space-between"><span>${Math.round(lo)} m to ${Math.round(hi)} m high</span><span>${km(r.line.total)}</span></p>`;
+      `<p class="opt-meta" style="display:flex;justify-content:space-between"><span>${ht(lo)} to ${ht(hi)} high</span><span>${km(r.line.total)}</span></p>`;
   }
   const drawVisible = () => { sections(); renderStats(); renderProfile(); if (st.routes?.length === 1) renderRoutes(); drawMap(); };
 
@@ -912,7 +937,12 @@ legend { padding: 0; }
       const tags = Object.fromEntries(String(m[iT] || "").split(" ").filter(Boolean).map(t => t.split("=")));
       const seg = { a: d, b: d + Number(m[iD] || 0), kind: kindOf(tags), label: roughLabel(tags) };
       const ll = [Number(m[iLa]) / 1e6, Number(m[iLo]) / 1e6];
-      if (BUSY.test(tags.highway || "")) { busy.push(ll); if (prev) busy.push(prev); }
+      if (BUSY.test(tags.highway || "")) {
+        busy.push(ll); if (prev) busy.push(prev);
+        // A busy road counts as bare if OpenStreetMap records no bike lane, cycle track or shoulder on it.
+        const lane = Object.entries(tags).some(([k, v]) => (/^cycleway(:both|:right|:left)?$/.test(k) && !/^(no|none|separate)$/.test(v)) || (/^shoulder(:both|:right|:left)?$/.test(k) && v !== "no"));
+        if (!lane) seg.bare = true;
+      }
       prev = ll;
       d = seg.b;
       if (iE >= 0 && m[iE] !== "" && m[iE] != null && Number.isFinite(Number(m[iE]))) heights.push({ d: seg.b, e: Number(m[iE]) });
@@ -920,6 +950,7 @@ legend { padding: 0; }
     });
     if (!(d > 0)) throw new Error("No surface");
     const scale = d / r.line.total, step = 100, kinds = [];
+    r.bareM = segs.reduce((n, sg) => n + (sg.bare ? sg.b - sg.a : 0), 0) / scale;
     if (heights.length > 2) {
       r.elev = heights.map(h => ({ d: h.d / scale, e: h.e }));
       // Climb: count rises of more than 3 m, so small bumps in the height data don't add up.
@@ -1032,7 +1063,11 @@ legend { padding: 0; }
     st.pickIdx = null;
     if (!rs || rs.length < 2 || rs.some(r => r.surface.pending)) return;
     const score = r => r.surface.roughKm * 3 + (r.cross ?? 0) * .6 + r.line.total / 1000 * .08;
-    const scores = rs.map(score), best = scores.indexOf(Math.min(...scores));
+    // Only suggest among routes whose full road data came back (climb and busy turns too): a route whose lookup failed
+    // can look "all paved" when its surface simply isn't known.
+    const known = rs.map((r, i) => (r.cross != null && r.climb != null ? i : -1)).filter(i => i >= 0);
+    if (known.length < 2) return;
+    const scores = rs.map((r, i) => known.includes(i) ? score(r) : Infinity), best = scores.indexOf(Math.min(...scores));
     st.pickIdx = best;
     if (!st.routePicked) st.routeIdx = best;
   }
@@ -1051,9 +1086,9 @@ legend { padding: 0; }
     fs.hidden = false;
     const chips = routeChips();
     const opt = (r, i) => {
-      const meta = [surfaceText(r.surface), crossText(r.cross)].filter(Boolean).join(" · ");
+      const meta = [surfaceText(r.surface), crossText(r.cross), bareText(r)].filter(Boolean).join(" · ");
       const pick = st.routes.length > 1 && i === st.pickIdx;
-      return `<span class="opt-top"><strong>${r.name}</strong><span>${km(r.line.total)}${r.climb != null ? ` · ${Math.round(r.climb / 10) * 10} m up` : ""} · ${dur(r.line.total / 1000 / st.pace)}</span></span>${bar(r)}<span class="opt-meta">${meta}</span>` +
+      return `<span class="opt-top"><strong>${r.name}</strong><span>${km(r.line.total)}${r.climb != null ? ` · ${ht(r.climb, 10)} up` : ""} · ${dur(r.line.total / 1000 / st.pace)}</span></span>${bar(r)}<span class="opt-meta">${meta}</span>` +
         (pick ? `<span class="opt-meta"><b style="color:var(--ink)">Our pick:</b> ${pickWhy(i)}</span>` : "") +
         (chips[i].length ? `<span class="chips">${chips[i].map(c => `<b class="chip">${c}</b>`).join("")}</span>` : "");
     };
@@ -1077,13 +1112,14 @@ legend { padding: 0; }
   const worstText = w => `${km(w.b - w.a)} ${w.label}${w.name ? ` (${w.name})` : ""}${w.place ? ` near ${w.place}` : ""}`;
   function surfaceText(s) {
     if (s.pending) return "Checking surface…";
-    if (s.roughKm < 0.05) return "All tarmac";
+    if (s.roughKm < 0.05) return US ? "All paved" : "All tarmac";
     const n = s.stretches.filter(x => x.kind === "rough").length;
     if (!s.worst) return `${km(s.roughKm * 1000)} gravel or off-road flagged${n > 1 ? ` in ${n} stretches` : ""}`;
-    if (n === 1) return `Off tarmac: ${worstText(s.worst)}`;
-    return `${km(s.roughKm * 1000)} off tarmac in ${n} stretches. Longest: ${worstText(s.worst)}`;
+    if (n === 1) return `${US ? "Unpaved" : "Off tarmac"}: ${worstText(s.worst)}`;
+    return `${km(s.roughKm * 1000)} ${US ? "unpaved" : "off tarmac"} in ${n} stretches. Longest: ${worstText(s.worst)}`;
   }
   function crossText(n) { return n == null ? "" : `${n} ${st.crossSide} turn${n === 1 ? "" : "s"} across busy roads`; }
+  const bareText = r => r?.bareM >= 500 ? `${km(r.bareM)} on busy roads with no bike lane or shoulder recorded` : "";
   function routeChips() {
     const rs = st.routes, chips = rs.map(() => []);
     if (rs.length < 2) return chips;
@@ -1100,6 +1136,16 @@ legend { padding: 0; }
     return chips;
   }
   /* ---------- Best time ---------- */
+  // Air quality from Open-Meteo, on the US AQI scale, for the next few days. Optional: without it the plan still works.
+  async function airQuality(ll) {
+    try {
+      const j = await getJSON(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${ll[0].toFixed(3)}&longitude=${ll[1].toFixed(3)}` +
+        "&hourly=us_aqi&timezone=auto&forecast_days=7", {}, 8000);
+      const m = new Map();
+      (j.hourly?.time || []).forEach((t, i) => { if (j.hourly.us_aqi[i] != null) m.set(t, j.hourly.us_aqi[i]); });
+      return m;
+    } catch { return null; }
+  }
   async function forecast(ll) {
     return getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${ll[0].toFixed(3)}&longitude=${ll[1].toFixed(3)}` +
       "&hourly=temperature_2m,precipitation_probability,precipitation,wind_speed_10m,wind_gusts_10m,wind_direction_10m,weather_code" +
@@ -1137,7 +1183,7 @@ legend { padding: 0; }
       const t = new Date(H.time[i]), date = H.time[i].slice(0, 10), hr = t.getHours(), sn = sun[date] || { rise: 7, set: 17 };
       if (hr < Math.max(6, Math.ceil(sn.rise)) || hr + rideH > sn.set + .25 || t.getTime() < now + 30 * 60e3) continue;
       const head = [], temps = [];
-      let rainP = 0, precip = 0, ws = 0, code = 0, gust = 0, vx = 0, vy = 0;
+      let rainP = 0, precip = 0, ws = 0, code = 0, gust = 0, vx = 0, vy = 0, aqi = null, hotAt = null, hot = -99;
       for (let k = 0; k < n; k++) {
         const j = i + k, b = bearingAt(line, Math.min(1, (k + .5) / rideH) * line.total);
         const w = H.wind_speed_10m[j] ?? 0, from = H.wind_direction_10m[j] ?? 0;
@@ -1149,13 +1195,18 @@ legend { padding: 0; }
         precip += H.precipitation[j] ?? 0;
         ws = Math.max(ws, w);
         code = Math.max(code, H.weather_code[j] ?? 0);
+        const q = fc.aq?.get(H.time[j]);
+        if (q != null) aqi = Math.max(aqi ?? 0, q);
+        if ((H.temperature_2m[j] ?? -99) > hot) { hot = H.temperature_2m[j]; hotAt = new Date(H.time[j]); }
       }
       const half = Math.ceil(n / 2), tMin = Math.min(...temps), tMax = Math.max(...temps);
       const outW = avg(head.slice(0, half)), homeW = avg(head.slice(half).length ? head.slice(half) : head);
-      const score = rainP * .5 + precip * 15 + Math.max(0, avg(head)) * 1.5 + ws * .3 + Math.max(0, 4 - tMin) * 3;
+      // Heat over 26°C and air quality worse than "moderate" (US AQI 100) count against a start time too.
+      const score = rainP * .5 + precip * 15 + Math.max(0, avg(head)) * 1.5 + ws * .3 + Math.max(0, 4 - tMin) * 3 +
+        Math.max(0, tMax - 26) * 3 + Math.max(0, (aqi ?? 0) - 100) * .3;
       const dir = (deg(Math.atan2(vx, vy)) + 360) % 360;
       cands.push({ i, t, date, hr, rideH, rainP, precip, ws, gust, dir, code, tMin, tMax, outW, homeW, score,
-        setH: sn.set, lights: hr + rideH > sn.set - .5, ice: tMin < 2 });
+        setH: sn.set, lights: hr + rideH > sn.set - .5, ice: tMin < 2, heat: tMax >= 30, hotAt, aqi });
     }
     return cands;
   }
@@ -1166,7 +1217,9 @@ legend { padding: 0; }
   function warnings(s) {
     const w = [];
     if (s.lights) w.push(`Lights needed: back about ${clock(addH(s.t, s.rideH))}, sunset ${hClock(s.setH)}`);
-    if (s.ice) w.push(`Ice risk: down to ${Math.round(s.tMin)}°C, so take care on shaded lanes`);
+    if (s.ice) w.push(`Ice risk: down to ${tmp(s.tMin)}${degUnit}, so take care on shaded lanes`);
+    if (s.heat) w.push(`Heat: up to ${tmp(s.tMax)}${degUnit} by ${clock(s.hotAt)}. Start earlier if you can, and carry extra water`);
+    if (s.aqi > 100) w.push(`Air quality ${s.aqi > 200 ? "very unhealthy" : s.aqi > 150 ? "unhealthy" : "unhealthy for sensitive groups"} (AQI ${Math.round(s.aqi)}${US ? "" : ", US scale"}). Consider a shorter or later ride`);
     return w;
   }
   // Keep the start time the rider picked when the list is remade (a new pace, a stop added or dropped), if it still fits in daylight.
@@ -1218,22 +1271,22 @@ legend { padding: 0; }
     keepWanted();
   }
   function weatherText(s) {
-    const a = Math.round(s.tMin), b = Math.round(s.tMax);
-    const temp = a === b ? `${a}°C` : `${a} to ${b}°C`;
+    const a = tmp(s.tMin), b = tmp(s.tMax);
+    const temp = a === b ? `${a}${degUnit}` : `${a} to ${b}${degUnit}`;
     const rain = s.rainP < 20 && s.precip < .3 ? "dry" : s.rainP < 50 ? `${s.rainP}% chance of showers` : "rain likely";
     return `${temp}, ${rain}`;
   }
   const COMPASS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
   function windText(s) {
     const from = COMPASS[Math.round(s.dir / 45) % 8];
-    const gusts = s.gust >= s.ws + 8 ? `, gusts ${Math.round(s.gust)}` : "";
+    const gusts = s.gust >= s.ws + 8 ? `, gusts ${spd(s.gust)}` : "";
     const parts = [];
     if (s.ws >= 10) {
       if (s.outW > 4) parts.push("headwind out"); else if (s.outW < -4) parts.push("tailwind out");
       if (s.homeW > 4) parts.push("headwind home"); else if (s.homeW < -4) parts.push("tailwind home");
     }
     const feel = s.ws < 10 ? "light, barely felt" : parts.length ? parts.join(", ") : "mostly a crosswind";
-    return `Wind ${Math.round(s.ws)} km/h from the ${from}${gusts}: ${feel}`;
+    return `Wind ${spd(s.ws)} from the ${from}${gusts}: ${feel}`;
   }
   const windArrow = s => `<svg class="wind-arrow" viewBox="0 0 16 16" aria-hidden="true" style="transform:rotate(${Math.round(s.dir + 180)}deg)"><path d="M8 14V3M4 7l4-4 4 4" fill="none" stroke="#1F4D3A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   function wxIcon(s) {
@@ -1256,7 +1309,7 @@ legend { padding: 0; }
     }
     $("[data-days]", root).innerHTML = days.map(d => {
       const v = isoDay(d);
-      return `<label><input type="radio" name="day" value="${v}"${v === st.wantDay ? " checked" : ""} aria-label="${d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}"><span>${d.toLocaleDateString("en-GB", { weekday: "short" })}<small>${d.getDate()}</small></span></label>`;
+      return `<label><input type="radio" name="day" value="${v}"${v === st.wantDay ? " checked" : ""} aria-label="${d.toLocaleDateString(LOC, { weekday: "long", day: "numeric", month: "long" })}"><span>${d.toLocaleDateString(LOC, { weekday: "short" })}<small>${d.getDate()}</small></span></label>`;
     }).join("");
     const note = $("[data-day-note]", root);
     note.hidden = !(st.dayAuto && st.dayWhy);
@@ -1272,7 +1325,10 @@ legend { padding: 0; }
     const mid = pointAt(r.line, r.line.total / 2), fcKey = mid.map(v => (Math.round(v * 10) / 10).toFixed(1)).join();
     if (st.fcKey !== fcKey) {
       status(scr, "Checking the forecast and the wind along your route…", true);
-      try { st.fc = await forecast(mid); st.slotsLive = true; }
+      try {
+        const [fc, aq] = await Promise.all([forecast(mid), airQuality(mid)]);
+        st.fc = fc; st.fc.aq = aq; st.slotsLive = true;
+      }
       catch { st.fc = sampleForecast(); st.slotsLive = false; }
       if (gen !== st.gen.time) return;
       st.fcKey = fcKey;
@@ -1292,6 +1348,8 @@ legend { padding: 0; }
     if (head(ref) - head(o) >= 3) why.push("less headwind");
     else if (ref.ws - o.ws >= 5) why.push("calmer");
     if (o.tMin - ref.tMin >= 3) why.push("warmer");
+    else if (ref.tMax >= 27 && ref.tMax - o.tMax >= 3) why.push("cooler");
+    if ((ref.aqi ?? 0) > 100 && (ref.aqi - (o.aqi ?? 0)) >= 30) why.push("cleaner air");
     return why;
   }
   function whyBetter(o, ref) {
@@ -1315,7 +1373,7 @@ legend { padding: 0; }
     const sat = per.find(x => new Date(x.d + "T12:00").getDay() === 6);
     st.wantDay = pick.d;
     const why = sat && sat.d !== pick.d ? whyList(pick.c, sat.c) : [];
-    const name = new Date(pick.d + "T12:00").toLocaleDateString("en-GB", { weekday: "long" });
+    const name = new Date(pick.d + "T12:00").toLocaleDateString(LOC, { weekday: "long" });
     st.dayWhy = `<b>${name}</b> looks best this week${why.length ? ` (${why.join(", ")} than Saturday)` : ""}. Tap another day to change it.`;
     renderDays();
   }
@@ -1327,21 +1385,21 @@ legend { padding: 0; }
     fs.hidden = fo.hidden = det.hidden = true;
     if (!st.slots) { src.textContent = ""; note.textContent = ""; return; }
     const near = st.slots.slice(0, st.nearCount), other = st.slots.slice(st.nearCount);
-    const wd = new Date(st.wantDay + "T12:00"), dName = wd.toLocaleDateString("en-GB", { weekday: "long" });
-    note.textContent = `around ${wd.toLocaleDateString("en-GB", { weekday: "short" })} ${st.wantPart === "any" ? "" : st.wantPart}`.trim();
+    const wd = new Date(st.wantDay + "T12:00"), dName = wd.toLocaleDateString(LOC, { weekday: "long" });
+    note.textContent = `around ${wd.toLocaleDateString(LOC, { weekday: "short" })} ${st.wantPart === "any" ? "" : st.wantPart}`.trim();
     if (!near.length) status(scr, `No daylight start on ${dName} fits a ride this long. Try another day, a shorter route or a quicker pace.`);
     else status(scr, st.nearExact ? "" : `Nothing fits that time on ${dName}, so these are the closest starts.`);
     if (near.length) {
       fs.hidden = false;
       tiles.innerHTML = near.map((s, i) => `<label class="tile"><input type="radio" name="slot" value="${i}"${i === st.slotIdx ? " checked" : ""} aria-label="${day(s.t)}, ${clock(s.t)}: ${weatherText(s)}. ${windText(s)}">` +
-        `<span>${s.best && !s.similar ? '<em class="best">Best</em>' : ""}<b>${clock(s.t)}</b>${wxIcon(s)}<small>${Math.round(s.tMax)}° · ${rainShort(s)}</small><small>${smallArrow(s)} ${Math.round(s.ws)} km/h</small>` +
+        `<span>${s.best && !s.similar ? '<em class="best">Best</em>' : ""}<b>${clock(s.t)}</b>${wxIcon(s)}<small>${tmp(s.tMax)}° · ${rainShort(s)}</small><small>${smallArrow(s)} ${spd(s.ws)}</small>` +
       `${s.lights || s.ice ? `<small class="warn">${[s.lights && "Lights", s.ice && "Ice"].filter(Boolean).join(" · ")}</small>` : ""}</span></label>`).join("");
     }
     if (other.length) {
       const ref = near.find(x => x.best) || near[0];
       fo.hidden = false;
       fo.insertAdjacentHTML("beforeend", other.map((s, i) => `<label class="choice"><input type="radio" name="slot" value="${i + st.nearCount}"${i + st.nearCount === st.slotIdx ? " checked" : ""}>` +
-        `<span>${day(s.t)}, ${clock(s.t)}: ${weatherText(s)}, wind ${Math.round(s.ws)} km/h${ref ? ` <small class="why">${whyBetter(s, ref)}</small>` : ""}</span></label>`).join(""));
+        `<span>${day(s.t)}, ${clock(s.t)}: ${weatherText(s)}, wind ${spd(s.ws)}${ref ? ` <small class="why">${whyBetter(s, ref)}</small>` : ""}</span></label>`).join(""));
     }
     const s = slot();
     if (s) {
@@ -1355,7 +1413,7 @@ legend { padding: 0; }
         warnings(s).map(w => `<span class="warn">${esc(w)}</span>`).join("");
     }
     src.textContent = st.slotsLive
-      ? `Live from Open-Meteo (Met Office, ECMWF and DWD models). Wind is checked against the direction you ride each hour; switch the map to Wind to see it. ${stopH() ? `Riding time is at ${st.pace} km/h. The time you're back adds a 30 minute coffee stop.` : `Riding time is at ${st.pace} km/h, with no coffee stop.`}`
+      ? `Live from Open-Meteo (Met Office, ECMWF and DWD models). Wind is checked against the direction you ride each hour; switch the map to Wind to see it. ${stopH() ? `Riding time is at ${spd(st.pace)}. The time you're back adds a 30 minute coffee stop.` : `Riding time is at ${spd(st.pace)}, with no coffee stop.`}`
       : "The live forecast from Open-Meteo didn't load, so this is a sample forecast.";
   }
   /* ---------- Coffee ---------- */
@@ -1441,7 +1499,7 @@ legend { padding: 0; }
       // Overpass first, since it also knows where bike racks are. If it hasn't answered in 5 seconds, ask Nominatim too
       // and take whichever gives cafés first.
       let answered = false, usedNominatim = false;
-      const viaOverpass = overpass(`[out:json][timeout:20];(nwr${around}[amenity=cafe][name];nwr${around}[shop=bakery][name];nwr${around}[amenity=bicycle_parking];);out center tags 200;`, 12000, () => usedNominatim);
+      const viaOverpass = overpass(`[out:json][timeout:20];(nwr${around}[amenity=cafe][name];nwr${around}[shop=bakery][name];nwr${around}[amenity=fuel][name];nwr${around}[shop=convenience][name];nwr${around}[amenity=bicycle_parking];);out center tags 200;`, 12000, () => usedNominatim);
       viaOverpass.then(() => { answered = true; }, () => {});
       const viaNominatim = new Promise(ok => setTimeout(ok, 5000)).then(() => {
         if (answered) throw new Error("Not needed");
@@ -1455,7 +1513,8 @@ legend { padding: 0; }
         const t = e.tags, ll = at(e);
         const addr = [t["addr:street"] && [t["addr:housenumber"], t["addr:street"]].filter(Boolean).join(" "), t["addr:postcode"] || t["addr:city"]].filter(Boolean).join(", ");
         return {
-          name: t.name, ll, addr, kind: t.shop === "bakery" ? "bakery" : "café",
+          name: t.name, ll, addr, store: t.amenity === "fuel" || t.shop === "convenience",
+          kind: t.shop === "bakery" ? "bakery" : t.amenity === "fuel" ? (US ? "gas station" : "petrol station") : t.shop === "convenience" ? (US ? "convenience store" : "shop") : "café",
           outdoor: t.outdoor_seating === "yes",
           cycleCafe: CYCLE_NAME.test(t.name) || /cycl|bike/i.test(t.description || "") || t.cyclist === "yes" || t["cuisine"] === "cycle_cafe",
           parking: !!t.bicycle_parking || ll[0] != null && racks.some(p => dist(p, ll) < 60)
@@ -1472,8 +1531,10 @@ legend { padding: 0; }
         .filter(x => x.off <= maxOff || x.cycleCafe)
         .sort((a, b) => a.score - b.score);
       // One entry per place: the same name, or two listings within 100 m of each other (like a café and its kiosk).
+      // Cafés and bakeries first. Gas stations and shops only when there's no café: on quiet rural roads they're the real stop.
+      const sit = ranked.filter(x => !x.store), pool = sit.length ? sit : ranked;
       const out = [];
-      for (const x of ranked) if (!out.some(k => k.name === x.name || dist(k.ll, x.ll) < 100)) out.push(x);
+      for (const x of pool) if (!out.some(k => k.name === x.name || dist(k.ll, x.ll) < 100)) out.push(x);
       return out.slice(0, 5);
     };
     try {
@@ -1486,7 +1547,8 @@ legend { padding: 0; }
     } catch { list = sampleCafes(r); st.cafesLive = false; }
     if (gen !== st.gen.coffee) return;
     st.cafes = list;
-    status(scr, list.length ? "" : "No cafés found near halfway on this route. You can ride without a stop or pick another route.");
+    status(scr, !list.length ? "No cafés or shops found near halfway on this route. You can ride without a stop or pick another route."
+      : list.every(c => c.store) ? `No cafés near halfway, so these are ${US ? "gas stations and stores" : "shops and petrol stations"} for water and snacks.` : "");
     renderCafes();
     drawVisible();
     if (st.cafesLive && googleKey() && list.length) {
@@ -1614,9 +1676,9 @@ legend { padding: 0; }
       name: planName(),
       when: `${day(s.t)}, ${clock(s.t)}`,
       back: clock(addH(s.t, rideH + stopH)),
-      distance: `${km(p.line.total)}, about ${dur(rideH)} riding at ${st.pace} km/h`,
+      distance: `${km(p.line.total)}, about ${dur(rideH)} riding at ${spd(st.pace)}`,
       surface: surfaceText(p.surface),
-      cross: p.cross == null ? null : crossText(p.cross),
+      cross: [p.cross == null ? "" : crossText(p.cross), bareText(p.bareM != null ? p : route())].filter(Boolean).join(". ") || null,
       weather: weatherText(s),
       wind: windText(s).replace(/^Wind /, ""),
       cafe: p.cafe ? `${p.cafe.name}, ${km(p.cafeAlong)} in, about ${clock(addH(s.t, p.cafeAlong / 1000 / st.pace))}` : "No stop",
@@ -1635,8 +1697,8 @@ legend { padding: 0; }
     changed.textContent = st.plan.rerouted && st.plan.cafe
       ? `Route updated to go past ${st.plan.cafe.name}: ${km(after) !== km(before) ? `now ${km(after)} (was ${km(before)})` : `still about ${km(after)}`}.` : "";
     $("[data-gpx-note]", scr).textContent = canShareGpx()
-      ? "Opens your phone's list of apps: pick Garmin Connect, Wahoo, Komoot or Strava, or Save to Files."
-      : "Works with Garmin, Wahoo, Hammerhead, Komoot and Strava.";
+      ? "Opens your phone's list of apps: pick Garmin Connect, Wahoo, Ride with GPS, Komoot or Strava, or Save to Files."
+      : "Works with Garmin, Wahoo, Hammerhead, Ride with GPS, Komoot and Strava.";
     const f = planFacts();
     const rows = [["Ride", f.name], ["When", `${f.when}, back about ${f.back}`], ["Distance", f.distance], ["Surface", f.surface],
       ["Turns", f.cross], ["Weather", f.weather], ["Wind", f.wind], ["Heads up", f.heads], ["Coffee stop", f.cafe]].filter(r => r[1]);
@@ -1868,7 +1930,7 @@ legend { padding: 0; }
     usefulOutput("Vote sent");
     if (id) watchVotes(id, votes => { if (st.vote?.id === id) { st.vote.votes = votes; renderTally(); } });
     const who = poll.by ? `${poll.by} is` : "I'm";
-    await sendText(poll.title, `${who} planning a ride: ${poll.title}, about ${poll.km} km. Vote on the day, route and coffee stop:\n${link}`, out,
+    await sendText(poll.title, `${who} planning a ride: ${poll.title}, about ${km(poll.km * 1000)}. Vote on the day, route and coffee stop:\n${link}`, out,
       id ? "Vote sent. Votes appear below as your group answers." : "Vote sent. The vote server isn't running, so the tally below uses example votes.",
       id ? "Vote link copied. Paste it into your group chat. Votes appear below as they come in." : "Vote link copied. Paste it into your group chat.");
   }
@@ -1899,7 +1961,7 @@ legend { padding: 0; }
     scr.hidden = false;
     $("[data-maphint]").hidden = true;
     $("[data-voter-title]", scr).textContent = `Vote on ${poll.title}`;
-    $("[data-voter-lead]", scr).textContent = `${poll.by || "A friend"} is planning a ride of about ${poll.km} km. Pick what works for you.`;
+    $("[data-voter-lead]", scr).textContent = `${poll.by || "A friend"} is planning a ride of about ${km(poll.km * 1000)}. Pick what works for you.`;
     const form = $("[data-voter-form]", scr), results = $("[data-voter-tally]", scr);
     form.innerHTML = poll.q.map((q, qi) => `<fieldset><legend class="field-title">${esc(q.label)}</legend>${q.opts.map((o, i) =>
       `<label class="choice"><input type="radio" name="v${qi}" value="${i}"${i === 0 ? " checked" : ""}><span>${esc(o)}</span></label>`).join("")}</fieldset>`).join("") +
@@ -2080,9 +2142,9 @@ legend { padding: 0; }
     lg.hidden = !r;
     lg.innerHTML = st.layer === "wind"
       ? (s ? sw(GREEN, "Tailwind") + sw("#8E9C94", "Crosswind") + sw(HEADWIND, "Headwind") : "Pick a start time to see the wind")
-      : sw(GREEN, "Tarmac") + sw(FLAG, "Gravel or off-road") + (st.routes?.length > 1 ? `<span><i style="background:${GREEN};opacity:.3"></i>Other routes</span>` : "");
+      : sw(GREEN, US ? "Paved" : "Tarmac") + sw(FLAG, "Gravel or off-road") + (st.routes?.length > 1 ? `<span><i style="background:${GREEN};opacity:.3"></i>Other routes</span>` : "");
     chip.hidden = !s;
-    if (s) chip.innerHTML = `${windArrow(s).replace('class="wind-arrow"', "")}<span><b>${Math.round(s.ws)}</b> km/h<br><small>from the ${COMPASS[Math.round(s.dir / 45) % 8]}${s.gust >= s.ws + 8 ? `, gusts ${Math.round(s.gust)}` : ""}</small></span>`;
+    if (s) chip.innerHTML = `${windArrow(s).replace('class="wind-arrow"', "")}<span><b>${spd(s.ws).split(" ")[0]}</b> ${spd(s.ws).split(" ")[1]}<br><small>from the ${COMPASS[Math.round(s.dir / 45) % 8]}${s.gust >= s.ws + 8 ? `, gusts ${spd(s.gust)}` : ""}</small></span>`;
   }
   function pickRadio(name, i) {
     const box = $(`input[name="${name}"][value="${i}"]`, root);
@@ -2097,6 +2159,12 @@ legend { padding: 0; }
     if (t.type !== "radio") return;
     const v = Number(t.value);
     if (t.name === "kind") { st.kind = t.value; renderPoints(); schedule(); }
+    else if (t.name === "units") {
+      units = t.value;
+      try { localStorage.setItem("amwayfinder.units", units); } catch { /* private mode */ }
+      renderUnits();
+      renderRoutes(); renderSlots(); renderCafes(); renderPlan(); drawVisible();
+    }
     else if (t.name === "pace") {
       st.pace = v;
       if (slot()) st.wantT = slot().t.getTime();   // keep the start time if it still fits
@@ -2219,11 +2287,28 @@ legend { padding: 0; }
   let resizeTimer;
   window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => map?.invalidateSize(), 150); });
 
+  function renderUnits() {
+    $$("[data-pace-label]", root).forEach(el => { el.textContent = spd(+el.dataset.paceLabel); });
+    const r = $(`input[name="units"][value="${units}"]`, root); if (r) r.checked = true;
+  }
   initMap();
+  renderUnits();
   renderDays();
   $("#vote-name", root).value = stored("amwayfinder.name");
   renderPoints();
   drawVisible();
+  // Open the map where the person is, once they allow it. Only if they haven't started planning or moved the map meanwhile;
+  // if they say no, it stays on London and they can search or tap as before. Never on a vote link.
+  if (!location.hash.startsWith("#vote=") && navigator.geolocation && map) {
+    let moved = false;
+    map.once("dragstart zoomstart", () => { moved = true; });
+    navigator.geolocation.getCurrentPosition(pos => {
+      if (moved || st.points.length || !screenBy("voter").hidden) return;
+      const ll = [pos.coords.latitude, pos.coords.longitude];
+      if (dist(ll, [51.5072, -0.1276]) < 15000) return;   // already in view
+      fitTo([ll]);
+    }, () => {}, { timeout: 8000, maximumAge: 600000 });
+  }
   if (location.hash.startsWith("#vote=")) {
     const [data, id] = location.hash.slice(6).split("&p=");
     try { voterMode(JSON.parse(unb64(data)), /^[A-Za-z0-9]{10}$/.test(id || "") ? id : null); }
