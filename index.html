@@ -627,6 +627,7 @@ legend { padding: 0; }
         p.naming = false;
         if (!st.points.includes(p)) continue;
         p.name = n || `Pin at ${p.ll[0].toFixed(4)}, ${p.ll[1].toFixed(4)}`;
+        if (n && n.includes(", ")) p.town = n.split(", ").pop();   // "Ensign Way, Stanwell": the ride name uses Stanwell
         renderPoints();
       }
     }, 1200);
@@ -1346,7 +1347,8 @@ legend { padding: 0; }
     if (s) {
       det.hidden = false;
       const isNear = st.slotIdx < st.nearCount;
-      const verdict = !isNear ? "" : s.best && s.similar ? "These start times are much the same, so pick the one that suits you."
+      const same = st.slots.slice(0, st.nearCount).some(x => x.similar);
+      const verdict = !isNear ? "" : same ? "These start times are much the same, so pick the one that suits you."
         : s.best && st.bestWhy ? `Best of these: ${st.bestWhy}.` : "";
       det.innerHTML = `<strong>${day(s.t)}, ${clock(s.t)} start, back about ${clock(addH(s.t, s.rideH))}</strong><span>${weatherText(s)}</span><span class="wind">${windArrow(s)}${windText(s)}</span>` +
         (verdict ? `<span class="opt-meta">${esc(verdict)}</span>` : "") +
@@ -1432,10 +1434,10 @@ legend { padding: 0; }
     renderCafes();
     status(scr, "Looking for cafés near halfway…", true);
     const half = r.line.total / 2, c = pointAt(r.line, half);
-    const radius = Math.round(Math.min(3000, Math.max(1200, r.line.total * .05)));
-    const around = `(around:${radius},${c[0].toFixed(5)},${c[1].toFixed(5)})`;
     let list;
-    try {
+    // Look near halfway; on quiet lanes where that finds nothing, look once more, further out, allowing a longer detour.
+    const search = async (radius, maxOff) => {
+      const around = `(around:${radius},${c[0].toFixed(5)},${c[1].toFixed(5)})`;
       // Overpass first, since it also knows where bike racks are. If it hasn't answered in 5 seconds, ask Nominatim too
       // and take whichever gives cafés first.
       let answered = false, usedNominatim = false;
@@ -1466,13 +1468,20 @@ legend { padding: 0; }
         c.score = Math.abs(n.d - half) / 1000 + n.off / 250 - cyclistScore(c) * 1.2;
         return c;
       })
-        // More than 800 m off the route is too far to detour for coffee, unless it's a cycle café worth the trip.
-        .filter(x => x.off <= 800 || x.cycleCafe)
+        // Too far off the route to detour for coffee (800 m at first), unless it's a cycle café worth the trip.
+        .filter(x => x.off <= maxOff || x.cycleCafe)
         .sort((a, b) => a.score - b.score);
       // One entry per place: the same name, or two listings within 100 m of each other (like a café and its kiosk).
-      list = [];
-      for (const x of ranked) if (!list.some(k => k.name === x.name || dist(k.ll, x.ll) < 100)) list.push(x);
-      list = list.slice(0, 5);
+      const out = [];
+      for (const x of ranked) if (!out.some(k => k.name === x.name || dist(k.ll, x.ll) < 100)) out.push(x);
+      return out.slice(0, 5);
+    };
+    try {
+      list = await search(Math.round(Math.min(3000, Math.max(1200, r.line.total * .05))), 800);
+      if (!list.length && gen === st.gen.coffee) {
+        status(scr, "Nothing right at halfway, so looking a little further out…", true);
+        list = await search(6000, 2500);
+      }
       st.cafesLive = true;
     } catch { list = sampleCafes(r); st.cafesLive = false; }
     if (gen !== st.gen.coffee) return;
@@ -1590,7 +1599,7 @@ legend { padding: 0; }
     renderPlan();
     drawVisible();
   }
-  const placeName = p => (p?.name || "").split(",")[0];
+  const placeName = p => p?.town || (p?.name || "").split(",")[0].replace(/\s*\([^)]*\)/g, "");
   function planName() {
     if (st.name.trim()) return st.name.trim();
     const pts = st.points, s = pts[0];
@@ -2055,8 +2064,11 @@ legend { padding: 0; }
     const all = st.routes ? st.routes.flatMap(x => x.line.coords) : st.points.map(p => p.ll);
     const key = st.routes ? st.routesKey : st.fitKey === "" ? "pts" + st.points.length : st.fitKey;
     if (all.length && st.fitKey !== key) {
-      const inView = map.getBounds().pad(-0.05).contains(L.latLngBounds(all));
-      if (!inView || st.fitKey === "") fitTo(all);
+      const view = map.getBounds(), b = L.latLngBounds(all);
+      const inView = view.pad(-0.05).contains(b);
+      // New routes that would fill less than about a third of the view get zoomed in on, so they're easy to see.
+      const small = st.routes && (b.getNorth() - b.getSouth()) < (view.getNorth() - view.getSouth()) * .35 && (b.getEast() - b.getWest()) < (view.getEast() - view.getWest()) * .35;
+      if (!inView || small || st.fitKey === "") fitTo(all);
       st.fitKey = key;
     }
     legendAndWind();
