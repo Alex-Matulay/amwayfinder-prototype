@@ -241,7 +241,7 @@ legend { padding: 0; }
 .windchip svg { width: 22px; height: 22px; }
 .windchip b { font: 600 18px/1 var(--display); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.legend { position: absolute; z-index: 1000; left: 436px; bottom: 20px; display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 8px 12px; font-size: 12.5px; color: var(--muted); max-width: calc(100% - 24px); }
+.legend { position: absolute; z-index: 1000; left: 436px; bottom: 20px; display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 8px 12px; font-size: 12.5px; color: var(--muted); max-width: calc(100% - 436px - 66px); }
 .legend i { display: inline-block; width: 18px; height: 5px; border-radius: 3px; vertical-align: middle; margin-right: 5px; }
 .map-hint { position: absolute; z-index: 999; left: calc(50% + 211px); top: 14px; transform: translateX(-50%); pointer-events: none; padding: 8px 14px; font-size: 14px; font-weight: 600; white-space: nowrap; }
 .pin-num { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px #1F4D3A, 0 2px 6px rgba(0,0,0,.3); font: 600 12px/1 var(--body); }
@@ -267,7 +267,7 @@ legend { padding: 0; }
   .grip::before { content: ""; display: block; width: 44px; height: 5px; border-radius: 3px; background: var(--hairline); margin: auto; }
   .panel-top { padding-top: 0; }
   .map-tools { top: max(10px, env(safe-area-inset-top)); right: 10px; }
-  .legend { bottom: calc(58dvh + 10px); left: 10px; right: auto; padding: 5px 10px; font-size: 11.5px; gap: 2px 10px; }
+  .legend { bottom: calc(58dvh + 10px); left: 10px; right: auto; max-width: calc(100% - 24px); padding: 5px 10px; font-size: 11.5px; gap: 2px 10px; }
   .app:has(.panel.tall) .legend { display: none; }
   .app:has(.panel.short) .legend { bottom: 142px; }
   .map-hint { top: auto; left: 50%; bottom: calc(58dvh + 14px); white-space: normal; width: max-content; max-width: calc(100% - 24px); text-align: center; }
@@ -280,6 +280,12 @@ legend { padding: 0; }
   .windchip b { font-size: 15px; }
   .leaflet-touch .leaflet-bar a { width: 40px; height: 40px; line-height: 40px; }
   .leaflet-control-zoom { display: none; }
+  /* A narrow window on a computer has no pinch, so keep the zoom buttons, above the panel */
+  @media (pointer: fine) {
+    .leaflet-control-zoom { display: block; position: fixed; right: 10px; bottom: calc(58dvh + 64px); margin: 0 !important; }
+    .app:has(.panel.tall) .leaflet-control-zoom { display: none; }
+    .app:has(.panel.short) .leaflet-control-zoom { bottom: 200px; }
+  }
 }
 @media (prefers-reduced-motion: reduce) { .panel { transition: none; } }
 </style>
@@ -628,7 +634,7 @@ legend { padding: 0; }
     fc: null, fcKey: "",
     slots: null, slotsKey: "", slotIdx: null, slotsLive: true, cands: null, nearCount: 0, nearExact: true, wantDay: null, wantPart: "morning", wantT: null,
     cafes: null, cafesKey: "", cafeIdx: null, cafesLive: true, googleLive: false, vote: null,
-    plan: null, planKey: "", fitKey: "init", layer: "surface",
+    plan: null, planKey: "", fitKey: "init", fitted: false, layer: "surface",
     t0: null, tPlan: null, tOut: null, timerOff: false,
     gen: { route: 0, time: 0, coffee: 0, plan: 0 }
   });
@@ -850,6 +856,30 @@ legend { padding: 0; }
       ? [[s, off(.5, .22), f, off(.5, -.22), s], [s, off(.45, -.12), f, off(.55, .3), s], [s, f, s]]
       : [[s, f], [s, off(.5, .16), f], [s, off(.5, -.16), f]];
   }
+  // How far a route rides down a road and straight back at a point: metres each way.
+  function spurAt(line, d) {
+    let x = 0;
+    while (d - x - 20 > 0 && d + x + 20 < line.total && dist(pointAt(line, d - x - 20), pointAt(line, d + x + 20)) < 30) x += 20;
+    return x;
+  }
+  // To offer a choice, routes are steered through points the app makes up. If one sits up a side road, the ride goes there
+  // and straight back for nothing: move that point to where the side trip began and ask again. The rider's own points stay.
+  async function osrmTidy(wps, own) {
+    let r = await osrm(wps);
+    const spurs = x => {
+      const k = x.line.total / (x.legEnds[x.legEnds.length - 1] || x.line.total);
+      return x.waypoints.map((w, i) => i && i < x.waypoints.length - 1 && !own.includes(w) ? { i, d: x.legEnds[i - 1] * k, m: spurAt(x.line, x.legEnds[i - 1] * k) } : null).filter(s => s?.m >= 100);
+    };
+    const sum = x => spurs(x).reduce((n, s) => n + s.m, 0);
+    for (let go = 0; go < 2 && spurs(r).length; go++) {
+      const next = [...r.waypoints];
+      spurs(r).forEach(s => { next[s.i] = pointAt(r.line, s.d - s.m); });
+      const t = await osrm(next).catch(() => null);
+      if (!t || sum(t) >= sum(r)) break;
+      r = t;
+    }
+    return r;
+  }
   async function osrm(wps) {
     const c = wps.map(p => p[1].toFixed(5) + "," + p[0].toFixed(5)).join(";");
     const j = await getJSON(`https://routing.openstreetmap.de/routed-bike/route/v1/driving/${c}?overview=full&geometries=geojson&steps=true&continue_straight=true`, {}, 15000);
@@ -1058,7 +1088,7 @@ legend { padding: 0; }
     // Two points: offer three routes to compare. More points: the one route through all of them, in order.
     const sets = pts.length === 2 ? variants(pts[0], pts[1], loop) : [loop ? [...pts, pts[0]] : pts];
     st.crossSide = drivesLeft(pts[0]) ? "right" : "left";
-    const results = await Promise.all(sets.map(w => osrm(w).catch(() => null)));
+    const results = await Promise.all(sets.map(w => osrmTidy(w, pts).catch(() => null)));
     if (gen !== st.gen.route) return;
     let routes = results.filter(Boolean);
     routes = routes.filter((r, i) => !routes.slice(0, i).some(o => Math.abs(o.line.total - r.line.total) / r.line.total < 0.01 && o.cross === r.cross));
@@ -1730,7 +1760,7 @@ legend { padding: 0; }
       ? `Route updated to go past ${st.plan.cafe.name}: ${km(after) !== km(before) ? `now ${km(after)} (was ${km(before)})` : `still about ${km(after)}`}.` : "";
     $("[data-gpx-note]", scr).textContent = canShareGpx()
       ? "Opens your phone's list of apps: pick Garmin Connect, Wahoo, Ride with GPS, Komoot or Strava, or Save to Files."
-      : "Works with Garmin, Wahoo, Hammerhead, Ride with GPS, Komoot and Strava.";
+      : "Saves a file to your device, for Garmin, Wahoo, Hammerhead, Ride with GPS, Komoot or Strava. We don't keep a copy.";
     const f = planFacts();
     const rows = [["Ride", f.name], ["When", `${f.when}, back about ${f.back}`], ["Distance", f.distance], ["Surface", f.surface],
       ["Turns", f.cross], ["Weather", f.weather], ["Wind", f.wind], ["Heads up", f.heads], ["Coffee stop", f.cafe]].filter(r => r[1]);
@@ -1787,7 +1817,7 @@ legend { padding: 0; }
     a.href = url; a.download = fileName();
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
-    $("[data-share-status]", root).textContent = `Downloaded ${fileName()}. ${desktop() ? "" : "It's in your Downloads (Files on an iPhone). "}See "Put it on your bike computer" below.`;
+    $("[data-share-status]", root).textContent = `Downloaded ${fileName()} to your ${desktop() ? "computer. Look in" : "phone. Look in"} Downloads${desktop() ? "" : " (Files on an iPhone)"}. It's your file: we don't keep a copy. See "Put it on your bike computer" below.`;
     usefulOutput("GPX downloaded");
   }
   function shareText() {
@@ -2067,10 +2097,14 @@ legend { padding: 0; }
       maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
     }).addTo(map);
     layers = { routes: L.layerGroup().addTo(map), cafes: L.layerGroup().addTo(map), pins: L.layerGroup().addTo(map) };
+    // A double click zooms in, so wait a moment before adding a point in case a second click follows.
+    let tap = 0;
     map.on("click", ev => {
       if (!screenBy("voter").hidden) return;
-      addPoint([ev.latlng.lat, ev.latlng.lng]);
+      clearTimeout(tap);
+      tap = setTimeout(() => addPoint([ev.latlng.lat, ev.latlng.lng]), 260);
     });
+    map.on("dblclick", () => clearTimeout(tap));
     $("#map").addEventListener("keydown", ev => {
       if (ev.key !== "Enter" || ev.target !== $("#map") || !screenBy("voter").hidden) return;
       ev.preventDefault();
@@ -2159,6 +2193,7 @@ legend { padding: 0; }
       m.on("dragend", () => { const q = m.getLatLng(); setPointAt(i, [q.lat, q.lng]); });
     });
     // Fit the map to the routes when they're new; otherwise leave the rider's view alone.
+    if (st.points.length < 2) st.fitted = false;
     const all = st.routes ? st.routes.flatMap(x => x.line.coords) : st.points.map(p => p.ll);
     const key = st.routes ? st.routesKey : st.fitKey === "" ? "pts" + st.points.length : st.fitKey;
     if (all.length && st.fitKey !== key) {
@@ -2166,7 +2201,10 @@ legend { padding: 0; }
       const inView = view.pad(-0.05).contains(b);
       // New routes that would fill less than about a third of the view get zoomed in on, so they're easy to see.
       const small = st.routes && (b.getNorth() - b.getSouth()) < (view.getNorth() - view.getSouth()) * .35 && (b.getEast() - b.getWest()) < (view.getEast() - view.getWest()) * .35;
-      if (!inView || small || st.fitKey === "") fitTo(all);
+      // Only for a first route or when a search asks for it: tapping or dragging while zoomed in must not zoom back out.
+      const asked = st.fitKey === "";
+      if (asked || (!st.fitted && (!inView || small))) fitTo(all);
+      st.fitted = !!st.routes;
       st.fitKey = key;
     }
     legendAndWind();
