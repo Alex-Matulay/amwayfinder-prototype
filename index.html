@@ -105,6 +105,8 @@ legend { padding: 0; }
 .warn { color: var(--am); font-weight: 600; }
 .tile span small.warn { color: var(--am); }
 .flag-label { display: inline-block; white-space: nowrap; background: #fff; color: #A8501A; border: 1.5px solid #A8501A; border-radius: 10px; padding: 1px 7px; font: 600 12px/1.4 var(--body); box-shadow: 0 1px 4px rgba(0,0,0,.2); }
+.flag-label.gravel { color: #A14A0E; border-color: #D0651B; }
+.flag-label.path { color: #8B1A3A; border-color: #8B1A3A; }
 #map:focus-visible::after { content: ""; position: absolute; z-index: 999; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border: 2px solid var(--ink); border-radius: 50%; box-shadow: 0 0 0 2px #fff; pointer-events: none; }
 .heard ol { padding-left: 20px; display: grid; gap: 3px; }
 /* 16px text: anything smaller makes iPhones zoom in when the box is tapped */
@@ -136,8 +138,14 @@ legend { padding: 0; }
 .opt-meta { font-size: 13.5px; color: var(--muted); line-height: 1.45; }
 .bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--hairline); }
 .bar i { display: block; height: 100%; background: var(--ink); }
-.bar i.rough { background: var(--am); }
-.bar i.unknown, .bar i.pending { background: var(--hairline); }
+.bar i.pending { background: var(--hairline); }
+/* The four surfaces, the same in the bar, the map key and on the map. Dashes and dots as well as colour. */
+.bar i.gravel, .legend i.gravel { background: #D0651B; }
+.bar i.path, .legend i.path { background: repeating-linear-gradient(90deg, #8B1A3A 0 5px, #fff 5px 8px); }
+.bar i.unknown, .legend i.unknown { background: repeating-linear-gradient(90deg, #6B7280 0 2px, #fff 2px 5px); }
+.legend i.path { width: 21px; border-radius: 0; }
+.legend i.unknown { width: 22px; border-radius: 0; }
+.path-warn { color: #8B1A3A; font-weight: 600; }
 .chips { display: flex; flex-wrap: wrap; gap: 5px; }
 .chip { font-size: 11.5px; font-weight: 600; padding: 1px 8px; border-radius: 20px; background: var(--soft); color: var(--ink); white-space: nowrap; }
 .profile { width: 100%; height: 56px; display: block; }
@@ -454,7 +462,7 @@ legend { padding: 0; }
       <h3>Three things to try</h3>
       <div class="about-grid">
         <div><h3>Plan a ride to a coffee stop</h3><p>Can they get from an empty map to a finished plan in under 5 minutes? The plan shows how long it took.</p></div>
-        <div><h3>Choose a route without dirt stretches</h3><p>Are the orange stretches and the surface bar clear enough to move a waypoint and avoid them?</p></div>
+        <div><h3>Choose a route without dirt stretches</h3><p>Can you tell gravel, paths and unrecorded roads apart, and move a waypoint to avoid them?</p></div>
         <div><h3>Let your group vote on it</h3><p>Do they send the vote, and would they trust the winning choices? Does a friend vote from the link without help?</p></div>
       </div>
       <div class="heard">
@@ -487,7 +495,7 @@ legend { padding: 0; }
   /* ---------- Helpers ---------- */
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-  const GREEN = "#1F4D3A", ORANGE = "#E8833A", FLAG = "#A8501A", HEADWIND = "#7B4BA6";
+  const GREEN = "#1F4D3A", ORANGE = "#E8833A", GRAVEL = "#D0651B", PATH = "#8B1A3A", UNKNOWN = "#6B7280", HEADWIND = "#7B4BA6";
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" }[c]));
   const p2 = n => String(n).padStart(2, "0");
   // Units: kilometres or miles, remembered on this device. US English starts in miles and °F; everyone else in km and °C.
@@ -604,7 +612,8 @@ legend { padding: 0; }
   }
   // Countries that drive on the left, roughly: a right turn crosses traffic there.
   const drivesLeft = ([la, lo]) => (la > 49.8 && la < 61 && lo > -10.7 && lo < 2) || (la < -10 && la > -44 && lo > 112 && lo < 154) ||
-    (la < -34 && la > -48 && lo > 166 && lo < 179) || (la > 24 && la < 46 && lo > 122 && lo < 146);
+    (la < -34 && la > -48 && lo > 166 && lo < 179) || (la > 24 && la < 46 && lo > 122 && lo < 146) ||
+    (la < -17.5 && la > -35 && lo > 11 && lo < 36);   // southern Africa
 
   /* ---------- State ---------- */
   // One screen: the map is behind everything, the panel holds the plan. Each part of the panel fills in as the
@@ -639,7 +648,7 @@ legend { padding: 0; }
   async function reverse(ll) {
     const j = await nominatim(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=16&accept-language=en&lat=${ll[0].toFixed(5)}&lon=${ll[1].toFixed(5)}`, {}, 8000);
     const a = j.address || {};
-    const parts = [j.name || a.road || a.hamlet || a.village || a.suburb, a.village || a.town || a.suburb || a.city || a.county];
+    const parts = [realPlace(j.name) || a.road || a.hamlet || a.village || realPlace(a.suburb) || a.town, a.village || a.town || realPlace(a.suburb) || a.city || a.county];
     return [...new Set(parts.filter(Boolean))].slice(0, 2).join(", ") || null;
   }
   let nameTimer = 0;
@@ -657,12 +666,14 @@ legend { padding: 0; }
       }
     }, 1200);
   }
+  // Voting areas like "Cape Town Ward 74" aren't names riders use: skip them for the next name.
+  const realPlace = n => n && !/\bward\s+\d+\b/i.test(n) ? n : "";
   // The village or town near a point, for naming rough stretches. Cached, since stretches repeat across routes.
   const placeCache = new Map();
   function placeNear(ll) {
     const key = ll.map(v => v.toFixed(3)).join();
     if (!placeCache.has(key)) placeCache.set(key, nominatim(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&accept-language=en&lat=${ll[0].toFixed(5)}&lon=${ll[1].toFixed(5)}`, {}, 8000)
-      .then(j => { const a = j.address || {}; return a.village || a.hamlet || a.town || a.suburb || a.city || null; }, () => null));
+      .then(j => { const a = j.address || {}; return a.village || a.hamlet || a.town || realPlace(a.suburb) || a.city || null; }, () => null));
     return placeCache.get(key);
   }
   function pointsChanged(fit = false) {
@@ -724,7 +735,7 @@ legend { padding: 0; }
       // A short name: the place and, if it's short, the area it's in. "Richmond Park", not "Richmond Park, London Borough of Richmond upon Thames".
       const parts = j[0].display_name.split(",").map(s => s.trim());
       const area = parts.slice(1).find(p => p && !/\d/.test(p) && p.length <= 20 && !/borough|district|county|council|ward/i.test(p));
-      const name = [...new Set([j[0].name || parts[0], area].filter(Boolean))].join(", ");
+      const name = [...new Set([realPlace(j[0].name) || parts.find(realPlace) || parts[0], area].filter(Boolean))].join(", ");
       const ll = [Number(j[0].lat), Number(j[0].lon)];
       if (which === "start") setPointAt(0, ll, name, true);
       else if (!st.points.length) err.textContent = "Set your start first: search for it or tap the map.";
@@ -812,7 +823,8 @@ legend { padding: 0; }
     const bits = [`<b>${km(r.line.total)}</b>`];
     if (r.climb != null) bits.push(`<b>${ht(r.climb, 10)}</b> climb`);
     bits.push(`<b>${dur(r.line.total / 1000 / st.pace)}</b> riding`);
-    if (r.surface && !r.surface.pending) bits.push(r.surface.roughKm < .05 ? `all ${PAVED}` : `<b>${km(r.surface.roughKm * 1000)}</b> gravel`);
+    if (r.surface && !r.surface.pending) bits.push(r.surface.roughKm >= .05 ? `<b>${km(r.surface.roughKm * 1000)}</b> off ${US ? "pavement" : "tarmac"}`
+      : r.surface.km.unknown >= .05 ? "no gravel recorded" : `all ${PAVED}`);
     const s = slot();
     if (s) bits.push(`${day(s.t)}, ${clock(s.t)}`);
     el.innerHTML = bits.join(" · ");
@@ -870,17 +882,31 @@ legend { padding: 0; }
   }
   function sampleSurface(r, i) {
     const t = r.line.total, kmRough = Math.min([0, 3, 9][i % 3] * 1000, t * .25), a = t * [0, .3, .55][i % 3];
-    r.surface = {
-      stretches: kmRough ? [{ a: 0, b: a, kind: "paved" }, { a, b: a + kmRough, kind: "rough" }, { a: a + kmRough, b: t, kind: "paved" }] : [{ a: 0, b: t, kind: "paved" }],
-      roughKm: kmRough / 1000, live: false
-    };
+    const mid = i % 3 === 2 ? a + kmRough * .7 : a + kmRough;
+    const stretches = [{ a: 0, b: a, kind: "paved" }, { a, b: mid, kind: "gravel" }, { a: mid, b: a + kmRough, kind: "path" }, { a: a + kmRough, b: t, kind: "paved" }].filter(x => x.b > x.a);
+    r.surface = { ...sumSurface(stretches), live: false };
   }
   const UNPAVED = /^(unpaved|gravel|fine_gravel|compacted|dirt|earth|ground|grass|mud|sand|woodchips|pebblestone|rock|grass_paver|unhewn_cobblestone)$/;
+  const SMOOTH_LOOSE = /^(gravel|fine_gravel|compacted)$/;
+  const NARROW = /^(path|bridleway|footway)$/;
+  const OFF = k => k === "gravel" || k === "path";
+  // One of four: "paved", "gravel" (gravel or dirt road, and built gravel paths), "path" (path or singletrack)
+  // or "unknown" (OpenStreetMap doesn't record a surface, so we say so rather than call it tarmac).
   function kindOf(t) {
-    if (t.surface) return UNPAVED.test(t.surface.split(";")[0]) ? "rough" : "paved";
-    if (t.tracktype) return t.tracktype === "grade1" ? "paved" : "rough";
-    if (/^(track|bridleway|path)$/.test(t.highway)) return "rough";
-    return "paved";
+    const surface = (t.surface || "").split(";")[0], narrow = NARROW.test(t.highway);
+    if (surface && !UNPAVED.test(surface)) return "paved";
+    if (/^[1-6]/.test(t["mtb:scale"] || "")) return "path";
+    if (surface) return narrow && !SMOOTH_LOOSE.test(surface) ? "path" : "gravel";
+    if (t.tracktype) return t.tracktype === "grade1" ? "paved" : narrow ? "path" : "gravel";
+    if (t.highway === "track") return "gravel";
+    if (/^(path|bridleway)$/.test(t.highway)) return "path";
+    return "unknown";
+  }
+  // Length of each surface in km. roughKm is everything known to be off tarmac.
+  function sumSurface(stretches) {
+    const km = { paved: 0, gravel: 0, path: 0, unknown: 0 };
+    stretches.forEach(s => { km[s.kind] += (s.b - s.a) / 1000; });
+    return { stretches, km, roughKm: km.gravel + km.path };
   }
   // What to call a rough way, so the rider can judge it: "bridleway", "track", "gravel road".
   function roughLabel(t) {
@@ -892,22 +918,23 @@ legend { padding: 0; }
   const most = list => { const n = new Map(); list.forEach(x => { if (x) n.set(x, (n.get(x) || 0) + 1); }); return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] || ""; };
   // Turn surface samples every `step` metres into stretches for the surface bar, and pick out the longest rough one.
   function setStretches(r, kinds, step, labels = []) {
-    // A single rough sample between paved ones is usually a junction with a track: ignore it.
-    kinds.forEach((k, i) => { if (k === "rough" && kinds[i - 1] !== "rough" && kinds[i + 1] !== "rough") kinds[i] = "paved"; });
+    // A single off-road sample on its own is usually a junction with a track: count it as the road around it.
+    kinds = kinds.map((k, i) => OFF(k) && !OFF(kinds[i - 1]) && !OFF(kinds[i + 1]) ? kinds[i - 1] || kinds[i + 1] || k : k);
     const stretches = [];
     kinds.forEach((k, i) => {
       const a = i * step, b = Math.min((i + 1) * step, r.line.total), last = stretches[stretches.length - 1];
       if (last && last.kind === k) { last.b = b; last.i1 = i; } else stretches.push({ a, b, kind: k, i0: i, i1: i });
     });
-    const rough = stretches.filter(s => s.kind === "rough");
+    // The stretch to name: the longest path if there is one, since that's what stops a road bike, or else the longest gravel.
+    const paths = stretches.filter(s => s.kind === "path"), rough = paths.length ? paths : stretches.filter(s => s.kind === "gravel");
     let worst = null;
     if (rough.length) {
       const w = rough.reduce((m, s) => (s.b - s.a > m.b - m.a ? s : m));
       const nameAt = d => (r.names || []).find(x => d >= x.a && d < x.b)?.name || "";
       const idx = Array.from({ length: w.i1 - w.i0 + 1 }, (_, k) => w.i0 + k);
-      worst = { a: w.a, b: w.b, label: most(idx.map(i => labels[i])) || "gravel or off-road", name: most(idx.map(i => nameAt((i + .5) * step))) };
+      worst = { a: w.a, b: w.b, kind: w.kind, label: most(idx.map(i => labels[i])) || (w.kind === "path" ? "path" : "gravel or dirt road"), name: most(idx.map(i => nameAt((i + .5) * step))) };
     }
-    r.surface = { stretches, worst, roughKm: rough.reduce((n, s) => n + s.b - s.a, 0) / 1000, live: true };
+    r.surface = { ...sumSurface(stretches), worst, live: true };
   }
   // Name where the worst stretch is, then redraw. Done after the routes show, so it never holds them up.
   async function nameWorst(list) {
@@ -1062,11 +1089,12 @@ legend { padding: 0; }
     const rs = st.routes;
     st.pickIdx = null;
     if (!rs || rs.length < 2 || rs.some(r => r.surface.pending)) return;
-    const score = r => r.surface.roughKm * 3 + (r.cross ?? 0) * .6 + r.line.total / 1000 * .08;
-    // Only suggest among routes whose full road data came back (climb and busy turns too): a route whose lookup failed
-    // can look "all paved" when its surface simply isn't known.
-    const known = rs.map((r, i) => (r.cross != null && r.climb != null ? i : -1)).filter(i => i >= 0);
+    // Compare routes whose surface is real, not sample data. If the busy-road check failed for any of them, leave
+    // turns out for all, so a route isn't favoured or passed over just because its lookup failed.
+    const known = rs.map((r, i) => (r.surface.live ? i : -1)).filter(i => i >= 0);
     if (known.length < 2) return;
+    const turns = known.every(i => rs[i].cross != null);
+    const score = r => r.surface.roughKm * 3 + (turns ? r.cross * .6 : 0) + r.line.total / 1000 * .08;
     const scores = rs.map((r, i) => known.includes(i) ? score(r) : Infinity), best = scores.indexOf(Math.min(...scores));
     st.pickIdx = best;
     if (!st.routePicked) st.routeIdx = best;
@@ -1074,10 +1102,12 @@ legend { padding: 0; }
   // Why the suggested route is suggested, in a few plain words.
   function pickWhy(i) {
     const rs = st.routes, r = rs[i], others = rs.filter((_, j) => j !== i), why = [];
-    if (others.every(o => r.surface.roughKm <= o.surface.roughKm - .2)) why.push("least gravel");
+    if (others.every(o => r.surface.roughKm <= o.surface.roughKm - .2)) why.push("least gravel or path recorded");
     if (r.cross != null && others.every(o => o.cross != null && r.cross < o.cross)) why.push("fewest busy-road turns");
     if (others.every(o => r.line.total < o.line.total - 500)) why.push("shortest");
-    return why.length ? why.join(", ") : "the best balance of gravel, busy turns and distance";
+    const turns = rs.every(o => o.cross != null);
+    return (why.length ? why.join(", ") : turns ? "the best balance of gravel, busy turns and distance" : "the best balance of gravel and distance") +
+      (turns ? "" : ". Busy-road turns didn't load for every route, so they aren't counted");
   }
   function renderRoutes() {
     const scr = screenBy("route"), fs = $("[data-list=route]", scr), src = $(".source", scr), note = $("[data-route-note]", scr);
@@ -1089,6 +1119,7 @@ legend { padding: 0; }
       const meta = [surfaceText(r.surface), crossText(r.cross), bareText(r)].filter(Boolean).join(" · ");
       const pick = st.routes.length > 1 && i === st.pickIdx;
       return `<span class="opt-top"><strong>${r.name}</strong><span>${km(r.line.total)}${r.climb != null ? ` · ${ht(r.climb, 10)} up` : ""} · ${dur(r.line.total / 1000 / st.pace)}</span></span>${bar(r)}<span class="opt-meta">${meta}</span>` +
+        (pathWarning(r.surface) ? `<span class="opt-meta path-warn">${pathWarning(r.surface)}.</span>` : "") +
         (pick ? `<span class="opt-meta"><b style="color:var(--ink)">Our pick:</b> ${pickWhy(i)}</span>` : "") +
         (chips[i].length ? `<span class="chips">${chips[i].map(c => `<b class="chip">${c}</b>`).join("")}</span>` : "");
     };
@@ -1112,12 +1143,13 @@ legend { padding: 0; }
   const worstText = w => `${km(w.b - w.a)} ${w.label}${w.name ? ` (${w.name})` : ""}${w.place ? ` near ${w.place}` : ""}`;
   function surfaceText(s) {
     if (s.pending) return "Checking surface…";
-    if (s.roughKm < 0.05) return US ? "All paved" : "All tarmac";
-    const n = s.stretches.filter(x => x.kind === "rough").length;
-    if (!s.worst) return `${km(s.roughKm * 1000)} gravel or off-road flagged${n > 1 ? ` in ${n} stretches` : ""}`;
-    if (n === 1) return `${US ? "Unpaved" : "Off tarmac"}: ${worstText(s.worst)}`;
-    return `${km(s.roughKm * 1000)} ${US ? "unpaved" : "off tarmac"} in ${n} stretches. Longest: ${worstText(s.worst)}`;
+    const NAMES = { paved: PAVED, gravel: "gravel or dirt road", path: "path or singletrack", unknown: "surface not recorded" };
+    const has = Object.keys(NAMES).filter(k => s.km[k] >= .05);
+    if (has.length === 1 && has[0] === "paved") return US ? "All paved" : "All tarmac";
+    const list = has.map(k => `${km(s.km[k] * 1000)} ${NAMES[k]}`).join(", ");
+    return s.worst ? `${list}. Longest ${s.worst.kind === "path" ? "path" : "gravel"}: ${worstText(s.worst)}` : list;
   }
+  const pathWarning = s => s?.km?.path >= .05 ? `Includes ${km(s.km.path * 1000)} of path. It may be too rough for a road bike` : "";
   function crossText(n) { return n == null ? "" : `${n} ${st.crossSide} turn${n === 1 ? "" : "s"} across busy roads`; }
   const bareText = r => r?.bareM >= 500 ? `${km(r.bareM)} on busy roads with no bike lane or shoulder recorded` : "";
   function routeChips() {
@@ -1132,7 +1164,7 @@ legend { padding: 0; }
     };
     best(r => r.line.total, "Shortest", (a, b) => b - a >= Math.max(1000, b * .05));
     best(r => r.cross, "Fewest busy-road turns", (a, b) => b - a >= 2 && (b - a) / b > .2);
-    if (rs.every(r => !r.surface.pending)) best(r => r.surface.roughKm, "Smoothest", (a, b) => b - a >= .5);
+    if (rs.every(r => !r.surface.pending)) best(r => r.surface.roughKm, "Least gravel or path", (a, b) => b - a >= .5);
     return chips;
   }
   /* ---------- Best time ---------- */
@@ -1682,7 +1714,7 @@ legend { padding: 0; }
       weather: weatherText(s),
       wind: windText(s).replace(/^Wind /, ""),
       cafe: p.cafe ? `${p.cafe.name}, ${km(p.cafeAlong)} in, about ${clock(addH(s.t, p.cafeAlong / 1000 / st.pace))}` : "No stop",
-      heads: warnings(s).join(". ")
+      heads: [pathWarning(p.surface), ...warnings(s)].filter(Boolean).join(". ")
     };
   }
   function renderPlan() {
@@ -2078,12 +2110,16 @@ legend { padding: 0; }
     if (wind) {
       for (const w of wind) L.polyline(part(r.line, w.a, w.b), { color: WIND_COL[w.kind], weight: 6, interactive: false }).addTo(g);
     } else {
-      L.polyline(r.line.coords, { color: GREEN, weight: 6, interactive: false }).addTo(g);
-      for (const x of r.surface?.stretches || []) if (x.kind === "rough") L.polyline(part(r.line, x.a, x.b), { color: FLAG, weight: 7, interactive: false }).addTo(g);
+      const LOOK = { paved: { color: GREEN, weight: 6 }, gravel: { color: GRAVEL, weight: 7, lineCap: "butt" },
+        path: { color: PATH, weight: 7, dashArray: "10 6", lineCap: "butt" }, unknown: { color: UNKNOWN, weight: 6, dashArray: "1 9" } };
+      const known = r.surface?.stretches || [];
+      // Still checking: show it as not recorded, never as tarmac.
+      if (!known.length) L.polyline(r.line.coords, { ...LOOK.unknown, interactive: false }).addTo(g);
+      for (const x of known) L.polyline(part(r.line, x.a, x.b), { ...LOOK[x.kind], interactive: false }).addTo(g);
       const w = r.surface?.worst;
       if (w) L.marker(pointAt(r.line, (w.a + w.b) / 2), { interactive: false, keyboard: false, icon: L.divIcon({ className: "", iconSize: null, iconAnchor: [-10, 12],
         // Short on phones ("1.2 km gravel"), so the label fits on a narrow map.
-        html: `<span class="flag-label">${km(w.b - w.a)} ${esc(desktop() ? w.label : /path|track|trail/i.test(w.label) ? "path" : "gravel")}</span>` }) }).addTo(g);
+        html: `<span class="flag-label ${w.kind}">${km(w.b - w.a)} ${esc(desktop() ? w.label : w.kind)}</span>` }) }).addTo(g);
     }
     // Small arrows every few km so the direction of the ride is clear.
     const every = Math.max(3000, r.line.total / 12);
@@ -2142,7 +2178,7 @@ legend { padding: 0; }
     lg.hidden = !r;
     lg.innerHTML = st.layer === "wind"
       ? (s ? sw(GREEN, "Tailwind") + sw("#8E9C94", "Crosswind") + sw(HEADWIND, "Headwind") : "Pick a start time to see the wind")
-      : sw(GREEN, US ? "Paved" : "Tarmac") + sw(FLAG, "Gravel or off-road") + (st.routes?.length > 1 ? `<span><i style="background:${GREEN};opacity:.3"></i>Other routes</span>` : "");
+      : sw(GREEN, US ? "Paved" : "Tarmac") + (desktop() ? ["gravel|Gravel or dirt road", "path|Path or singletrack", "unknown|Not recorded"] : ["gravel|Gravel", "path|Path", "unknown|Not recorded"]).map(x => x.split("|")).map(([k, t]) => `<span><i class="${k}"></i>${t}</span>`).join("") + (st.routes?.length > 1 ? `<span><i style="background:${GREEN};opacity:.3"></i>Other routes</span>` : "");
     chip.hidden = !s;
     if (s) chip.innerHTML = `${windArrow(s).replace('class="wind-arrow"', "")}<span><b>${spd(s.ws).split(" ")[0]}</b> ${spd(s.ws).split(" ")[1]}<br><small>from the ${COMPASS[Math.round(s.dir / 45) % 8]}${s.gust >= s.ws + 8 ? `, gusts ${spd(s.gust)}` : ""}</small></span>`;
   }
